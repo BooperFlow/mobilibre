@@ -136,8 +136,9 @@ jobs:
         working-directory: engine
         run: |
           set +e
+          # -k: after an error, go on with everything else, to fill the compiler cache and to see all errors at once.
           left=$(( JOB_START + 325*60 - $(date +%s) ))
-          timeout --signal=INT --kill-after=120 $left make > ../engine-build.log 2>&1 &
+          timeout --signal=INT --kill-after=120 $left make -k > ../engine-build.log 2>&1 &
           pid=$!
           while kill -0 $pid 2>/dev/null; do
             sleep 60; n=$((n+1))

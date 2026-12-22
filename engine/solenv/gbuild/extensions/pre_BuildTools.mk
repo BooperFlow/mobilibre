@@ -25,6 +25,7 @@ gb_BUILD_TOOLS_executables = \
 		javamaker \
     $(call gb_CondExeLockfile,lockfile) \
 		makedepend \
+		pocheck \
 		propex \
 		saxparser \
 		svidl \
