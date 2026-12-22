@@ -1,0 +1,411 @@
+html, body { margin: 0; padding: 0; height: 100%; }
+html {
+	--strip-top-padding: 4px;
+}
+[data-csd] {
+	--strip-top-padding: 8px;
+	/* Ensure transparent rounded corners render correctly. */
+	background-image: linear-gradient(transparent, transparent);
+}
+body {
+	display: flex;
+	flex-direction: row;
+	/* The surface the tabs sit on. The active tab takes the document
+	   background instead, so it reads as the front of the stack. In the light
+	   palette this is a few shades darker than the usual tab group colour,
+	   because that one is close to the document background. A hover fill on
+	   the strip itself is one step darker still. */
+	--strip-background: var(--color-background-dark);
+	--strip-hover: var(--color-background-darker);
+	background: var(--strip-background);
+	color: var(--color-main-text);
+	font-family: var(--cool-font);
+	font-size: var(--default-font-size);
+	overflow: hidden;
+	user-select: none;
+}
+[data-theme='dark'] body {
+	--strip-background: var(--color-background-tabs-group);
+	--strip-hover: var(--color-background-dark);
+}
+/* A strip that takes the place of the title bar moves the window from the
+   space around the tabs, and the tabs and the + button take the clicks. */
+[data-title-bar] #strip {
+	app-region: drag;
+}
+[data-title-bar] .tab,
+[data-title-bar] #new-tab,
+[data-title-bar] #strip::-webkit-scrollbar,
+[data-title-bar] #strip::-webkit-scrollbar-thumb,
+[data-title-bar] #strip::-webkit-scrollbar-track {
+	app-region: no-drag;
+}
+[data-csd] body {
+	border-radius: 10px 10px 0 0;
+}
+[data-csd][data-window-state='maximized'] body,
+[data-csd][data-window-state='fullscreen'] body {
+	border-radius: 0;
+}
+.window-controls {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	box-sizing: border-box;
+	padding-top: var(--strip-top-padding);
+}
+.window-controls:not(:empty) {
+	padding-inline: 4px;
+}
+[data-window-state='fullscreen'] .window-controls {
+	display: none;
+}
+.window-control {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin: 0 4px;
+	border-radius: 50%;
+	color: var(--color-main-text);
+}
+.window-control::before {
+	content: '';
+	width: 16px;
+	height: 16px;
+	background: currentColor;
+	mask: var(--window-control-icon) center / 16px 16px no-repeat;
+}
+.window-control:hover {
+	background: var(--strip-hover);
+	color: var(--color-text-darker);
+}
+[data-window-active='false'] .window-control {
+	color: var(--color-text-lighter);
+}
+.window-control.minimize {
+	--window-control-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5h9' stroke='%23000' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.window-control.maximize {
+	--window-control-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3.5' y='3.5' width='9' height='9' rx='1.5' fill='none' stroke='%23000'/%3E%3C/svg%3E");
+}
+[data-window-state='maximized'] .window-control.maximize {
+	--window-control-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3.5' y='5.5' width='7' height='7' rx='1.5' fill='none' stroke='%23000'/%3E%3Cpath d='M5.5 3.5h5.5a1.5 1.5 0 0 1 1.5 1.5v5.5' fill='none' stroke='%23000'/%3E%3C/svg%3E");
+}
+.window-control.close {
+	--window-control-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 4.5l7 7m0-7l-7 7' stroke='%23000' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+#strip {
+	/* The radius of the top corners of the active tab, and of the outward
+	   curves at its foot. */
+	--tab-radius: 10px;
+	display: flex;
+	flex-direction: row;
+	align-items: stretch;
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 100%;
+	/* The tabs stand a little below the top edge, so the rounded top of the
+	   active tab shows against the strip. */
+	box-sizing: border-box;
+	padding-top: var(--strip-top-padding);
+	overflow-x: auto;
+	overflow-y: hidden;
+	/* The + button, 28px wide with a 4px margin on each side, stays at the end of a strip that
+	   scrolls, and covers the tabs under it. */
+	scroll-padding-inline-end: 36px;
+}
+#strip::-webkit-scrollbar {
+	height: 6px;
+}
+#strip::-webkit-scrollbar-track {
+	background: transparent;
+}
+#strip::-webkit-scrollbar-thumb {
+	background: var(--color-border);
+	border-radius: 3px;
+}
+#strip::-webkit-scrollbar-thumb:hover {
+	background: var(--color-text-lighter);
+}
+#strip::-webkit-scrollbar-button {
+	display: none;
+}
+.tab {
+	box-sizing: border-box;
+	flex: 1 1 0;
+	min-width: 32px;
+	max-width: 220px;
+	height: 100%;
+	border-radius: 8px 8px 0 0;
+	background: transparent;
+	cursor: pointer;
+	overflow: hidden;
+	position: relative;
+	/* Each tab is a size container, so a rule can test the width of its own tab. The tab has no
+	   padding, so that width is the whole tab. */
+	container-type: inline-size;
+}
+/* In a strip with the class widths-locked, the tabs keep fixed widths, whatever the width of the
+   strip: the active tab --locked-active-tab-width and every other tab --locked-tab-width. */
+#strip.widths-locked .tab {
+	flex: 0 0 var(--locked-tab-width);
+}
+#strip.widths-locked .tab.active {
+	flex-basis: var(--locked-active-tab-width, var(--locked-tab-width));
+}
+.tab .content {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	/* The margins are as wide as the overlap of an active neighbour, so that
+	   overlap stays clear of the icon and the close button. The one at the end
+	   also leaves room for the close button and a gap. */
+	padding-block: 0;
+	padding-inline: var(--tab-radius) calc(var(--tab-radius) + 22px);
+	height: 100%;
+}
+/* A short light bar on the starting edge of each tab separates it from the
+   tab before. A tab that is active or under the mouse stands out by its own
+   fill, so the bars on both its sides go. */
+.tab + .tab {
+	background: linear-gradient(var(--color-border) 0 0) left center / 1px 50%
+		no-repeat;
+}
+[dir='rtl'] .tab + .tab {
+	background-position: right center;
+}
+.tab.active,
+.tab.active + .tab,
+.tab:hover,
+.tab:hover + .tab {
+	background-image: none;
+}
+.tab:hover:not(.active) {
+	background-color: var(--color-background-hover);
+	--close-color: var(--color-background-hover);
+}
+.tab.active {
+	/* The active tab reaches one radius into each neighbour, and draws above
+	   them. The mask below shapes it: rounded corners at the top, and at the
+	   foot a curve outwards on each side into the document below, so the tab
+	   and the document read as one surface. Where two pieces of the mask meet
+	   inside the tab, one reaches 1px into the other. At a display scale such as
+	   125% such a meeting line falls inside a device pixel, and the overlap keeps
+	   that pixel fully opaque. */
+	margin: 0 calc(-1 * var(--tab-radius));
+	min-width: calc(66px + 2 * var(--tab-radius));
+	max-width: calc(220px + 2 * var(--tab-radius));
+	z-index: 1;
+	border-radius: 0;
+	background: var(--color-main-background);
+	--close-color: var(--color-main-background);
+	mask: linear-gradient(#000 0 0) center bottom /
+		calc(100% - 2 * var(--tab-radius)) calc(100% - var(--tab-radius))
+		no-repeat,
+		linear-gradient(#000 0 0) center top /
+		calc(100% - 4 * var(--tab-radius) + 2px) calc(var(--tab-radius) + 1px)
+		no-repeat,
+		radial-gradient(
+			circle at 100% var(--tab-radius),
+			#000 calc(var(--tab-radius) - 0.5px),
+			#0000 var(--tab-radius)
+		)
+		var(--tab-radius) 0 / var(--tab-radius) calc(var(--tab-radius) + 1px)
+		no-repeat,
+		radial-gradient(
+			circle at 0 var(--tab-radius),
+			#000 calc(var(--tab-radius) - 0.5px),
+			#0000 var(--tab-radius)
+		)
+		right var(--tab-radius) top 0 / var(--tab-radius)
+		calc(var(--tab-radius) + 1px) no-repeat,
+		radial-gradient(
+			circle at 0 0,
+			#0000 calc(var(--tab-radius) - 0.5px),
+			#000 var(--tab-radius)
+		)
+		left bottom / calc(var(--tab-radius) + 1px) var(--tab-radius) no-repeat,
+		radial-gradient(
+			circle at 100% 0,
+			#0000 calc(var(--tab-radius) - 0.5px),
+			#000 var(--tab-radius)
+		)
+		right bottom / calc(var(--tab-radius) + 1px) var(--tab-radius) no-repeat;
+}
+/* The visible edges of the active tab are one radius in from its box. */
+.tab.active .content {
+	padding-inline: calc(2 * var(--tab-radius)) calc(2 * var(--tab-radius) + 22px);
+}
+.tab .icon {
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.tab .title {
+	flex: 1 1 auto;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.tab .title.modified::after {
+	content: ' *';
+	color: var(--color-text-lighter);
+}
+.tab .draft {
+	flex: 0 0 auto;
+	font-size: 0.85em;
+	line-height: 1.4;
+	padding: 0 6px;
+	border: 1px solid var(--tab-accent, var(--color-primary));
+	border-radius: 8px;
+	color: var(--tab-accent, var(--color-primary));
+}
+@supports (text-box: trim-both cap alphabetic) {
+	html:not([dir='rtl']) .tab .draft {
+		line-height: 1;
+		text-box: trim-both cap alphabetic;
+		padding-block: 0.3em;
+	}
+}
+.tab .close {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--color-text-lighter);
+	visibility: hidden;
+	font-size: 1.5em;
+	/* line-height: 0 keeps the X glyph optically centered; the flex
+       container's align-items alone leaves it sitting too low. */
+	line-height: 0;
+	position: absolute;
+	inset-inline-end: var(--tab-radius);
+	top: 50%;
+	transform: translateY(-50%);
+	background: var(--close-color);
+}
+.tab.active .close { inset-inline-end: calc(2 * var(--tab-radius)); }
+.tab:hover .close,
+.tab.active .close { visibility: visible; }
+/* A tab narrower than 82px shows its close button only while it is the active one. */
+@container (width < 82px) {
+	.tab:not(.active) .close { visibility: hidden; }
+}
+.tab .close:hover {
+	background: var(--color-background-dark);
+	color: var(--color-main-text);
+}
+.tab.dragging { opacity: 0.5; }
+/* The insertion marker is positioned rather than a border, so it stays a
+   straight bar where the rounded corner would otherwise bend it. */
+.tab.drop-before::before,
+.tab.drop-after::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background: var(--color-primary);
+}
+.tab.drop-before::before { inset-inline-start: 0; }
+.tab.drop-after::before { inset-inline-end: 0; }
+.tab.active.drop-before::before { inset-inline-start: var(--tab-radius); }
+.tab.active.drop-after::before { inset-inline-end: var(--tab-radius); }
+#new-tab {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 28px;
+	width: 28px;
+	align-self: center;
+	height: 28px;
+	margin: 0 4px;
+	border-radius: 50%;
+	cursor: pointer;
+	color: var(--color-text-lighter);
+	font-size: 1.5em;
+	/* See .tab .close: keeps the + glyph optically centered. */
+	line-height: 0;
+	position: sticky;
+	inset-inline-end: 0;
+	/* Above the active tab, which is raised over its neighbours, so a tab
+	   scrolled under the button stays hidden. */
+	z-index: 2;
+	background: var(--strip-background);
+}
+/* The bar after the last tab, at the start of the button. It is as long as the
+   bars between the tabs, half the height of a tab, which is the strip without
+   its top padding. It goes when the last tab is active or under the mouse, as
+   the bars beside such a tab do. */
+#new-tab::before {
+	content: '';
+	position: absolute;
+	inset-inline-start: -4px;
+	top: calc(50% - (100vh - var(--strip-top-padding)) / 4);
+	width: 1px;
+	height: calc((100vh - var(--strip-top-padding)) / 2);
+	background: var(--color-border);
+}
+.tab.active + #new-tab::before,
+.tab:hover + #new-tab::before {
+	content: none;
+}
+/* The active tab's box covers the start of the button, and it takes the
+   clicks there although that part is not painted. */
+.tab.active + #new-tab {
+	margin-inline-start: calc(4px + var(--tab-radius));
+}
+#new-tab:hover {
+	background: var(--strip-hover);
+	color: var(--color-main-text);
+}
+/* Only the glyph fades, so the bar before the button stays as it is. The glyph fades from the
+   color that it inherits, which both themes have. */
+#new-tab.disabled,
+#new-tab.disabled:hover {
+	cursor: default;
+	background: var(--strip-background);
+	color: color-mix(in srgb, currentColor 35%, transparent);
+}
+/* An animated change of the strip moves the tabs and the + button, each of which has a
+   view-transition-name, and leaves the rest of the page as it is. The old and the new picture of a
+   tab keep their size and line up at the start of the tab, so a tab that gets wider or narrower
+   shows more or less of itself rather than a stretched picture. The pointer reaches the strip
+   underneath while the animation runs. */
+:root {
+	view-transition-name: none;
+}
+/* stylelint does not know the view transition pseudo-elements yet. */
+/* stylelint-disable selector-pseudo-element-no-unknown */
+::view-transition {
+	pointer-events: none;
+}
+::view-transition-group(*) {
+	animation-duration: 180ms;
+}
+::view-transition-image-pair(*) {
+	overflow: clip;
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+	width: 100%;
+	height: 100%;
+	object-fit: none;
+	object-position: left center;
+}
+:root[dir='rtl']::view-transition-old(*),
+:root[dir='rtl']::view-transition-new(*) {
+	object-position: right center;
+}
+/* stylelint-enable selector-pseudo-element-no-unknown -- see above */

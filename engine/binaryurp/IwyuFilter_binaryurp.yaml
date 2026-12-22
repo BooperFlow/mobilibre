@@ -1,0 +1,11 @@
+---
+assumeFilename: binaryurp/source/bridge.cxx
+excludelist:
+    binaryurp/source/bridgefactory.cxx:
+    # Actually needed
+    - cpo/connection/XConnection.hpp
+    binaryurp/source/bridge.cxx:
+    # Actually needed
+    - cpo/bridge/XInstanceProvider.hpp
+    - cpo/connection/XConnection.hpp
+    - com/sun/star/lang/XEventListener.hpp

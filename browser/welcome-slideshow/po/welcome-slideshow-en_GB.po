@@ -1,0 +1,54 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2025-11-14 21:16+0000\n"
+"PO-Revision-Date: 2026-12-17 09:28+0000\n"
+"Last-Translator: Rob Pearson <rob.dunedin@users.noreply.hosted.weblate.org>\n"
+"Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/"
+"collabora-online/desktop-apps/welcome-presentation/en_GB/>\n"
+"Language: en_GB\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
+
+#. content.xml (slide 'Writer')
+msgid "Write"
+msgstr "Write"
+
+#. content.xml (slide 'Writer')
+msgid ""
+"Documents, letters and reports with styles, comments and tracked changes."
+msgstr ""
+"Documents, letters and reports with styles, comments and tracked changes."
+
+#. content.xml (slide 'Calc')
+msgid "Calculate"
+msgstr "Calculate"
+
+#. content.xml (slide 'Calc')
+msgid "Spreadsheets with formulas, charts and pivot tables."
+msgstr "Spreadsheets with formulas, charts and pivot tables."
+
+#. content.xml (slide 'Impress')
+msgid "Present"
+msgstr "Present"
+
+#. content.xml (slide 'Impress')
+msgid "Slides with transitions, animations and a presenter console."
+msgstr "Slides with transitions, animations and a presenter console."
+
+#. content.xml (slide 'Draw')
+msgid "Draw"
+msgstr "Draw"
+
+#. content.xml (slide 'Draw')
+msgid "Diagrams and sketches with shapes, lines and text."
+msgstr "Diagrams and sketches with shapes, lines and text."

@@ -1,0 +1,479 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: coolwsd 25.04.7.3\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-08 15:27+0200\n"
+"PO-Revision-Date: 2026-12-15 12:52+0000\n"
+"Last-Translator: Milo Ivir <milotype@users.noreply.hosted.weblate.org>\n"
+"Language-Team: Croatian <https://hosted.weblate.org/projects/collabora-"
+"online/desktop-apps/collabora-office-macos-app/hr/>\n"
+"Language: hr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
+
+msgctxt "1UK-8n-QPP.title"
+msgid "Customize Toolbar…"
+msgstr "Prilagodi alatnu traku …"
+
+#. Do not change the placeholder ProductName!
+msgctxt "1Xt-HY-uBw.title"
+msgid "ProductName"
+msgstr "ProductName"
+
+msgctxt "4J7-dP-txa.title"
+msgid "Enter Full Screen"
+msgstr "Otvori cjeloekranski prikaz"
+
+#. Do not change the placeholder ProductName!
+msgctxt "4sb-4s-VLi.title"
+msgid "Quit ProductName"
+msgstr "Zatvori ProductName"
+
+msgctxt "5QF-Oa-p0T.title"
+msgid "Edit"
+msgstr "Uredi"
+
+#. Do not change the placeholder ProductName!
+msgctxt "5kV-Vb-QxS.title"
+msgid "About ProductName"
+msgstr "Informacije o ProductName"
+
+msgctxt "6dh-zS-Vam.title"
+msgid "Redo"
+msgstr "Ponovi"
+
+msgctxt "AYu-sK-qS6.title"
+msgid "Main Menu"
+msgstr "Glavni izbornik"
+
+msgctxt "BOF-NM-1cW.title"
+msgid "Preferences…"
+msgstr "Postavke …"
+
+msgctxt "Bw7-FT-i3A.title"
+msgid "Save As…"
+msgstr "Spremi kao …"
+
+msgctxt "DVo-aG-piG.title"
+msgid "Close"
+msgstr "Zatvori"
+
+msgctxt "F2S-fz-NVQ.title"
+msgid "Help"
+msgstr "Pomoć"
+
+msgctxt "H8h-7b-M4v.title"
+msgid "View"
+msgstr "Prikaz"
+
+msgctxt "HyV-fh-RgO.title"
+msgid "View"
+msgstr "Prikaz"
+
+msgctxt "IAo-SY-fd9.title"
+msgid "Open…"
+msgstr "Otvori …"
+
+msgctxt "KaW-ft-85H.title"
+msgid "Revert to Saved"
+msgstr "Vrati na spremljeno"
+
+msgctxt "Kd2-mp-pUS.title"
+msgid "Show All"
+msgstr "Prikaži sve"
+
+msgctxt "LE2-aR-0XJ.title"
+msgid "Bring All to Front"
+msgstr "Stavi sve u prvi plan"
+
+msgctxt "NMo-om-nkz.title"
+msgid "Services"
+msgstr "Usluge"
+
+msgctxt "OY7-WF-poV.title"
+msgid "Minimize"
+msgstr "Smanji"
+
+#. Do not change the placeholder ProductName!
+msgctxt "Olw-nP-bQN.title"
+msgid "Hide ProductName"
+msgstr "Sakrij ProductName"
+
+msgctxt "R4o-n2-Eq4.title"
+msgid "Zoom"
+msgstr "Zoom"
+
+msgctxt "Td7-aD-5lo.title"
+msgid "Window"
+msgstr "Prozor"
+
+msgctxt "Vdr-fp-XzO.title"
+msgid "Hide Others"
+msgstr "Sakrij ostalo"
+
+msgctxt "W48-6f-4Dl.title"
+msgid "Edit"
+msgstr "Uredi"
+
+msgctxt "Was-JA-tGl.title"
+msgid "New"
+msgstr "Novo"
+
+msgctxt "WeT-3V-zwk.title"
+msgid "Paste and Match Style"
+msgstr "Umetni i uskladi stil"
+
+msgctxt "aTl-1u-JFS.title"
+msgid "Print…"
+msgstr "Ispiši…"
+
+msgctxt "aUF-d1-5bR.title"
+msgid "Window"
+msgstr "Prozor"
+
+msgctxt "bib-Uj-vzu.title"
+msgid "File"
+msgstr "Datoteka"
+
+msgctxt "dMs-cI-mzQ.title"
+msgid "File"
+msgstr "Datoteka"
+
+msgctxt "dRJ-4n-Yzg.title"
+msgid "Undo"
+msgstr "Poništi"
+
+msgctxt "gVA-U4-sdL.title"
+msgid "Paste"
+msgstr "Umetni"
+
+msgctxt "hz9-B4-Xy5.title"
+msgid "Services"
+msgstr "Usluge"
+
+msgctxt "kIP-vf-haE.title"
+msgid "Show Sidebar"
+msgstr "Prikaži bočnu traku"
+
+msgctxt "oas-Oc-fiZ.title"
+msgid "Open Recent"
+msgstr "Otvori nedavne"
+
+msgctxt "pxx-59-PXV.title"
+msgid "Save…"
+msgstr "Spremi …"
+
+msgctxt "qIS-W8-SiK.title"
+msgid "Page Setup…"
+msgstr "Postavljanje stranice …"
+
+msgctxt "snW-S8-Cw5.title"
+msgid "Show Toolbar"
+msgstr "Prikaži alatnu traku"
+
+msgctxt "tXI-mr-wws.title"
+msgid "Open Recent"
+msgstr "Otvori nedavne"
+
+#. Do not change the placeholder ProductName!
+msgctxt "uQy-DD-JDr.title"
+msgid "ProductName"
+msgstr "ProductName"
+
+msgctxt "uRl-iY-unG.title"
+msgid "Cut"
+msgstr "Izreži"
+
+msgctxt "vFu-3Y-2xa.title"
+msgid "Window"
+msgstr "Prozor"
+
+msgctxt "vNY-rz-j42.title"
+msgid "Clear Menu"
+msgstr "Isprazni izbornik"
+
+msgctxt "wpr-3q-Mcd.title"
+msgid "Help"
+msgstr "Pomoć"
+
+msgctxt "x3v-GG-iWU.title"
+msgid "Copy"
+msgstr "Kopiraj"
+
+#. Window title of a further view of an open document; %1$@ is the document's name, %2$d the number of the view
+#, objc-format
+msgid "%1$@ (view %2$d)"
+msgstr "%1$@ (prikaz %2$d)"
+
+#. Alert when a download from a cloud account window fails; %1$@ is the file name, %2$@ the reason macOS gives
+#, objc-format
+msgid "%1$@ could not be downloaded. %2$@"
+msgstr "Datoteka %1$@ se nije mogla preuzeti. %2$@"
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"%1$@ does not allow editing in %2$@, so the document is open in the server's "
+"own editor. To edit documents from %1$@ in %2$@, ask the server's "
+"administrator to allow that (client_document_loading.enable in coolwsd.xml)."
+msgstr ""
+
+#. Alert when a cloud account's address redirects elsewhere; %1$@ is the account's address, %2$@ the address it redirected to
+#, objc-format
+msgid "%1$@ redirected to %2$@, so the account was not opened."
+msgstr ""
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"%1$@ runs a version of Collabora Office for Web that does not support editing in "
+"%2$@, so the document is open in the server's own editor."
+msgstr ""
+
+#. Text of the dialog that asks for a login; %@ is the server's host name
+#, objc-format
+msgid "%@ asks for a user name and password."
+msgstr ""
+
+#. Title of the alert when a cloud account's address redirects elsewhere
+msgid "Account not opened"
+msgstr "Račun nije otvoren"
+
+#. Title of the alert when a cloud account window does not open an address in the browser
+msgid "Address not opened"
+msgstr "Adresa nije otvorena"
+
+#. Folder access panel button
+msgid "Allow Access"
+msgstr "Dopusti pristup"
+
+#. Button of the dialog that asks for a login
+msgid "Cancel"
+msgstr "Odustani"
+
+#. Title of the page shown instead of a document that could not be opened from a server
+msgid "Cannot open remote document"
+msgstr ""
+
+#. Title of the alert when the editor closed before its changes reached the server
+msgid "Changes not saved"
+msgstr "Promjene nisu spremljene"
+
+#. The button that hides the notice that says why the server's own editor is shown
+msgid "Close"
+msgstr "Zatvori"
+
+#. Alert when a frame from another site asks a cloud account window for a new window; %@ is the account's address
+#, objc-format
+msgid "Content from another site, shown on %@, asked to open a window."
+msgstr ""
+
+#. %@ is the server's address
+#, objc-format
+msgid "Could not open the document from %@."
+msgstr "Nije bilo moguće otvoriti dokument od servera %@."
+
+#. %@ is an error message
+#, objc-format
+msgid "Details: %@"
+msgstr "Detalji: %@"
+
+#. Title of the alert when a cloud account window does not open a document in its editor frame
+msgid "Document not opened"
+msgstr "Dokument nije otvoren"
+
+#. Button under the notice that says why the server's own editor is shown
+msgid "Don't show again"
+msgstr "Nemoj više prikazati"
+
+#. Title of the alert when a download from a cloud account window fails
+msgid "Download failed"
+msgstr "Preuzimanje nije uspjelo"
+
+#. Title of the alert when a cloud account window refuses a download from another site
+msgid "Download not saved"
+msgstr "Preuzimanje nije spremljeno"
+
+#. Shown over a new cloud account window that only downloads a file; %@ is the file name
+#, objc-format
+msgid "Downloading %@..."
+msgstr "Preuzimanje datoteke %@ …"
+
+#. Help menu
+msgid "Forum"
+msgstr "Forum"
+
+#. Help menu
+msgid "Keyboard Shortcuts"
+msgstr "Tipkovni prečaci"
+
+#. Help menu
+msgid "Latest Updates"
+msgstr "Zadnja aktualiziranja"
+
+#. About panel
+msgid "License Information"
+msgstr "Informacije o licenci"
+
+#. Toolbar button that opens a new document
+msgid "New"
+msgstr "Novi"
+
+#. In the dialog that asks for a login over http
+msgid "Not secure: the connection is not encrypted."
+msgstr "Nije sigurno: veza nije šifrirana."
+
+#. Title of the alert when the user closes the sign-in window of a cloud account
+msgid "Not signed in"
+msgstr "Nisi prijavljen/a"
+
+#. Button of the dialog that asks for a login
+msgid "OK"
+msgstr "U redu"
+
+#. Alert when a cloud account window refuses a download from another site; %@ is the account's address
+#, objc-format
+msgid ""
+"Only downloads from %@ and its COOL server are saved. This one came from "
+"another site."
+msgstr ""
+
+#. Alert when a cloud account window does not open an address; %@ is its scheme, such as mailto
+#, objc-format
+msgid "Only web addresses open in the browser. This one starts with \"%@:\"."
+msgstr ""
+
+#. Field in the dialog that asks for a login
+msgid "Password"
+msgstr "Lozinka"
+
+#. Accessible name of the card that appears while the pointer rests on a document tab, read by screen readers and not shown on screen; %@ is the document's name
+#, objc-format
+msgid "Preview of %@"
+msgstr "Pregled dokumenta %@"
+
+#. Help menu
+msgid "Report an Issue"
+msgstr "Prijavi problem"
+
+#. Button that saves the document on this computer
+msgid "Save Locally..."
+msgstr "Spremi lokalno …"
+
+#. Help menu
+msgid "Show Tour"
+msgstr ""
+
+#. Title of the window for a sign-in at another site; %@ is the site's host name
+#, objc-format
+msgid "Sign in - %@"
+msgstr "Prijava – %@"
+
+#. Shown over a cloud account window while it waits for a login; %@ is the server's host name
+#, objc-format
+msgid "Signing in to %@..."
+msgstr "Prijava na %@ …"
+
+#. Error when the template of a new document is missing from the app
+msgid "Template not found."
+msgstr "Predložak nije pronađen."
+
+#. Used when the account's address cannot be read, in an alert of the account window
+msgid "The account address"
+msgstr "Adresa računa"
+
+#. Alert when the editor closed before its changes reached the server
+msgid ""
+"The document closed before your latest changes could reach the server. They "
+"are still here. Save them on this computer, then upload the file to the "
+"server."
+msgstr ""
+
+#. Alert when a cloud account window does not open a document; %@ is the account's address
+#, objc-format
+msgid "The document from %@ was not opened."
+msgstr ""
+
+#. Alert when CODA's editor in a cloud account window asks for a new window; %@ is the account's address
+#, objc-format
+msgid ""
+"The editor asked to open a window, which a document from %@ cannot open yet."
+msgstr ""
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid "The editor frame loaded a page from another site."
+msgstr ""
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid "The editor frame went to another site before CODA's editor could start."
+msgstr ""
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid ""
+"The editor frame went to another site before the server's editor could start."
+msgstr ""
+
+#. Stands in for the name of a server that has no host name, in the notices that say why the server's own editor is shown
+msgid "The server"
+msgstr "Server"
+
+#. Alert when the user cancels a sign-in before the cloud account opens; %@ is the account's address
+#, objc-format
+msgid "The sign-in to %@ was cancelled, so the account was not opened."
+msgstr "Prijava na %@ je prekinuta, pa račun nije otvoren."
+
+#. Alert when the user closes a sign-in window after the cloud account opened; %@ is the account's address
+#, objc-format
+msgid "The sign-in to %@ was cancelled."
+msgstr "Prijava na %@ je prekinuta."
+
+#. Folder access panel for the files a document links to
+#, objc-format
+msgid ""
+"This document links to files the app may not read yet: %@. Choose the folder "
+"that holds them."
+msgstr ""
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"This version of %2$@ is too old to edit documents from %1$@, so the document "
+"is open in the server's own editor. To edit documents from %1$@ in %2$@, "
+"update your copy of %2$@."
+msgstr ""
+
+#. Internal error when a document is not of the app's own kind
+msgid "Unexpected document class"
+msgstr "Neočekivana klasa dokumenta"
+
+#. File name of a document that has not been saved yet; it has to be valid as a file name
+msgid "Untitled"
+msgstr "Bez naslova"
+
+#. Help menu
+msgid "User Manual"
+msgstr "Korisnički priručnik"
+
+#. Field in the dialog that asks for a login
+msgid "User name"
+msgstr "Korisničko ime"
+
+#. About panel
+msgid "View source revision"
+msgstr "Prikaži reviziju izvora"
+
+#. Title of the alert when a cloud account window refuses a new window
+msgid "Window not opened"
+msgstr "Prozor nije otvoren"
+
+#. Name offered in the save panel for a file an extension made, when it has no name
+msgid "file"
+msgstr "datoteka"
+
+#. Stands in for the address of a server that has none, in the message that a document could not be opened from it
+msgid "the Collabora Office for Web server"
+msgstr "Collabora Office za Web server"

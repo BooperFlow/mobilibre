@@ -1,0 +1,68 @@
+var brandProductName = 'Collabora Office';
+var brandProductURL = 'https://www.collaboraoffice.com/collabora-office/';
+var brandWebsiteURL = 'https://collaboraoffice.com/';
+
+var menuItems;
+window.onload = function() {
+	// wait until the menu (and particularly the document-header) actually exists
+	function setLogo() {
+		var logoHeader = document.getElementById('document-header');
+		var logo = logoHeader && document.querySelector('#document-header > a');
+		if (!logo) {
+			// the logo does not exist in the menu yet, re-try in 250ms
+			setTimeout(setLogo, 250);
+		} else {
+			logo.setAttribute('data-cooltip', brandProductName);
+			// The logo only opens the backstage (LOUtil.openTemplatesFromDocumentLogo).
+			// The website link lives in Help > About and in the backstage sidebar.
+
+			menuItems = document.querySelectorAll('#main-menu > li > a');
+		}
+	}
+	function setAboutImg() {
+		var lk = document.getElementById('lokit-version');
+		var aboutDialog = document.getElementById('about-dialog-info');
+		if (!lk || !aboutDialog) {
+			setTimeout(setAboutImg, 250);
+		} else {
+			var div = document.createElement('div');
+			div.style.marginInlineEnd = 'auto';
+			div.id = 'lokit-extra';
+
+			let span = document.createElement('span');
+			span.setAttribute('dir', 'ltr');
+			span.textContent = 'built on\u00A0';
+
+			let anchor = document.createElement('a');
+			anchor.href = 'https://col.la/lot';
+			anchor.setAttribute('target', '_blank');
+			anchor.textContent = 'a great technology base';
+
+			div.appendChild(span);
+			div.appendChild(anchor);
+			lk.parentNode.parentNode.insertBefore(div, lk.parentNode);
+		}
+	}
+
+	function addIntegratorSidebar() {
+		var logoHeader = document.getElementById('document-header');
+		if (!logoHeader) {
+			// the logo does not exist in the menu yet, re-try in 250ms
+			setTimeout(addIntegratorSidebar, 250);
+		}
+   }
+
+
+	setLogo();
+	setAboutImg();
+	addIntegratorSidebar();
+}
+
+/*a::first-letter"*/
+document.onkeyup = function(e) {
+	if (e.altKey && e.shiftKey) {
+		menuItems.forEach(function(menuItem) {
+			menuItem.style.setProperty('text-decoration', 'underline', 'important');
+		});
+	}
+};

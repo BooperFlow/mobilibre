@@ -1,0 +1,96 @@
+# Collabora Office with a LibreTranslate server beside it. Collabora reaches
+# the translator over HTTPS, at https://libretranslate, on a network of its
+# own: the translator answers anyone who can reach it, with no password.
+#
+#   docker compose up
+#
+# Then open a Writer document and translate it, or a selection of it, with
+# Tools > Translate: the dialog lists the languages the server has models
+# for (see the README on choosing them).
+#
+# The LibreTranslate server speaks plain HTTP here, so an nginx front serves
+# it over HTTPS, with a certificate that ../tls/make-certs.sh makes on the
+# first start, in ./certs. Collabora Office is given the certificate
+# authority that signed it, and verifies the front as it would any other
+# server (see ../tls/README).
+
+services:
+  collabora:
+    image: collabora/code:latest
+    ports:
+      - "9980:9980"
+    environment:
+      # Your hosts, as for any Collabora Office container.
+      - aliasgroup1=https://my-wopi-host.example.com:443
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:libretranslate.enabled=true --o:libretranslate.base_url=https://libretranslate
+    volumes:
+      # The usual certificate authorities and the one of ./certs, for
+      # Collabora Office and for the document processes in their jails.
+      - ./certs/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      - ./certs/ca-bundle.crt:/opt/cool/systemplate/etc/ssl/certs/ca-certificates.crt:ro
+    networks:
+      - web
+      - translators
+    depends_on:
+      libretranslate:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The HTTPS front, the only part of the service Collabora Office can reach.
+  libretranslate:
+    image: nginx:stable-alpine
+    environment:
+      - TLS_HOST=libretranslate
+      - TLS_UPSTREAM=libretranslate-server:5000
+      # What Collabora Office asks for; the front refuses any other path.
+      - TLS_PATHS=/translate|/languages
+    volumes:
+      - ../tls/front.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "--cacert", "/certs/ca.crt",
+             "--resolve", "libretranslate:443:127.0.0.1",
+             "https://libretranslate/languages"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+    networks:
+      - translators
+      - libretranslate
+    depends_on:
+      libretranslate-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  libretranslate-server:
+    build:
+      context: .
+      # The languages to build the models for; see the README.
+      # args:
+      #   LIBRETRANSLATE_LANGUAGES: en,de,fr
+    # How many requests are translated at once, four unless set here; a
+    # paragraph takes a CPU core for a few seconds.
+    # environment:
+    #   - LT_THREADS=8
+    networks:
+      - libretranslate
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Makes the certificates in ./certs on the first start, then exits.
+  certs:
+    image: python:3-slim
+    entrypoint: ["sh", "/make-certs.sh", "libretranslate"]
+    volumes:
+      - ../tls/make-certs.sh:/make-certs.sh:ro
+      - .:/service
+    network_mode: none
+
+networks:
+  web:
+  translators:
+    internal: true
+  libretranslate:
+    internal: true

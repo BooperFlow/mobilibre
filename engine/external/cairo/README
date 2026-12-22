@@ -1,0 +1,5 @@
+The graphics library, used for anti-aliasing. From [http://cairographics.org/].
+
+This code is used by default only on Linux, though it is also
+available on Mac. The main customer is the VCL headless backend,
+which renders through it.

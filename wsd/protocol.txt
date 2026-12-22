@@ -1,0 +1,3488 @@
+All communication consists of messages that are one line of
+human-readable UTF-8 text (with no terminating newline), optionally
+followed by a single newline and arbitrary (potentially even binary)
+data.
+
+The WebSocket distinction between 'text' and 'binary' frames has no
+meaning for us for messages that don't contain additional binary data;
+such messages can be either 'binary' or 'text' from the WebSocket
+point of view even if we require them (the single line) to be
+UTF-8. In other words, an implementation is free to send such a
+single-line message as a WebSocket 'binary' frame, and the receiving
+implementation must treat that equally as if it was a 'text' frame.
+
+The WebSocket protocol says that 'text' frames are to be "interpreted"
+as UTF-8, so it is probably best to indeed use 'binary' frames for
+messages that contain optional non-UTF-8 data.
+
+The protocol is not a request-response one. Messages may be sent in
+either direction at any time, either in response to some message, or
+spontaneously. For 'tile' messages, the client may send a bunch of
+tile requests without waiting for return messages. The server may send
+tiles proactively (guessing what the client might need). Etc.
+
+The original intent was that the parameters of the messages can be in
+any order, as they are in a name=value form anyway and the name
+indicates which parameter is which. Sadly, this was not explicitly
+mentioned in this document, or tested by unit tests. So now we have
+code here and there that assumes that parameters are in a specific
+order anyway, thus losing the benefits of the named parameters. Oh
+well.
+
+When the document is password protected, it already implies that the
+document didn't load, and that with the proper password we should try
+again. Similarly for when the password given is wrong. However, if
+loading fails and it isn't a password-related failure,
+faileddocloading error is returned and in this case the client handles
+it as a final error (that requires reloading to retry).
+
+client -> server
+================
+
+A convention: Messages that have the first token (keyword) in
+UPPERCASE are related to debugging and tracing of the client and
+server software and not related to the user's actions.
+
+DEBUG <rest of message>
+
+    The rest of the message (without the DEBUG keyword), possibly
+    multiple lines, is logged by the server as LOG_DBG.
+
+ERROR <rest of message>
+
+    The rest of the message (without the ERROR keyword), possibly
+    multiple lines, is logged by the server as LOG_ERR.
+
+TRACEEVENT name=<name> ph=<letter> ts=<timestamp> <more parameters>... [ args=<JSON.stringify-string> ]
+
+    Timestamps and durations are in microseconds, from
+    performance.now(), multiplied by 1000, and rouded to an integer.
+
+    name is a string of non-space characters.
+
+    ts is the timestamp when the trace event was generated.
+
+    ph is one of the following, and the rest of the parameters depend
+    on what it is.
+
+    'i': An "Instant" event.
+
+    'S', 'F': The start and finish of an "Async" event. In addition to
+    the name, the messages have an "id" parameter, a unique number
+    that must be the same for the 'S' and 'F' messages.
+
+    'X': A "complete" event. The "dur" parameter is the duration
+    between the beginning of the thing being timed and the time when
+    the 'X' message was emitted, also in microseconds.
+
+    args is an optional parameter, and its value is a JSON string
+    where the keys and values are strings with no spaces in them.
+
+tileprocessed wids=<wid1,wid2,...>
+
+    Previously sent tile (server -> client) arrived and processed by the client.
+    We send a list of wire-ids back for tiles that have been received.
+
+downloadas name=<fileName> id=<id> format=<document format> options=<SkipImages, etc>
+
+    Exports the current document to the desired format and returns a download URL
+    The id identifies the request on the client. id can take following values:
+    * 'print': When request for download is basically for print purposes
+    * 'slideshow': When request for download is for showing slideshow
+    * 'export': Just a simple download
+
+remotedocsubscribe source=<encoded persistent link>
+remotedocunsubscribe source=<encoded persistent link>
+
+    Subscribes the sending view to, or unsubscribes it from, live events
+    about the remote document bound to the given persistent link. A view
+    names a remote document by its persistent link alone, and the address
+    the server reaches it at stays with the server. The subscription
+    belongs to that one view and is opened with that view's own access
+    token for the remote document; the token comes from a POST to
+    /cool/links, or from that view's storage answering over
+    <WOPISrc>/linkaccess. A view
+    without a token for the source is refused, and so is a persistent link
+    no remote link is bound to. A remotelinkremove of the persistent link
+    drops the document for every view, and the subscriptions to it go down
+    with it. A view holds at most one subscription per source. A
+    subscription in the 'failed', 'missing' or 'idle' state holds no
+    connection, so subscribing to its source again opens a fresh one in its
+    place. The command is handled inside wsd and never given to this
+    document's kit. Requires the remote_links feature to be enabled.
+
+remotelinkresolve source=<encoded persistent link>
+
+    Asks this view's storage for the document behind one of the persistent
+    links the open document's pages record, over a POST to
+    <WOPISrc>/linkaccess. A view asks for the sources it finds on the
+    document once, when it joins; afterwards, and for the sources later
+    editing names, this command is the only thing that asks, so a user who
+    sees a source reported as missing can have it looked for again.
+    Requires the remote_links feature and SupportsLinkAccess.
+
+remotelinkkeep source=<encoded persistent link> keep=<0|1>
+
+    With keep=1, records the remote link bound to the given persistent link
+    in the open document as a source it keeps on its own, under the name
+    the storage gave it, so it is saved with the document and listed for
+    the next user who opens it, whether or not a slide is linked to it. With
+    keep=0 the document keeps it no more. See the sources of slidelinks.
+    Each is one undo step, and the kit sends slidelinks again when the kept
+    sources changed. Answered with an error of kind 'readonly' for a view
+    that may not change the document, and with keep=1 of kind 'notfound'
+    when no remote link is bound to the persistent link or the view holds
+    no token for it. Requires the remote_links feature to be enabled.
+
+remotelinkremove source=<encoded persistent link>
+
+    Drops the remote link bound to the given persistent link from the list
+    of this document, for every view. The subscriptions to it go down with
+    it, and the fresh list goes out to all views. The link is named by its
+    persistent link, the value the document's pages store, and not by the
+    address the storage resolved it to. A source the document keeps on its
+    own, see the sources of slidelinks, goes out of the document as well, as
+    one undo step, also when no remote link is bound to it. Answered with an
+    error of kind 'notfound' when no remote link is bound to the persistent
+    link and the document keeps no source under it that none of its links
+    reads from. Requires the remote_links feature to be enabled.
+
+remotedoccommand source=<encoded persistent link> <inner client command>
+
+    Routes a read-only client command to the remote document the current
+    document is subscribed to, bound to the given persistent link. The inner command is an
+    ordinary client command line, for example "getslidesections" or
+    "tilecombine ...". The command is handled inside wsd and sent to the
+    remote over the headless session; it is never given to this document's
+    kit. Only non-modifying commands are accepted. The remote's replies come
+    back as remotedoccommandresult: messages. Requires a live subscription to
+    the source.
+
+getchildid
+
+    Requests the child id so that it knows where the files needs to be sent when it is
+    inserted in the document
+
+clipboardhascontents
+
+    Asks whether a paste into the document has anything to paste. The reply is
+    clipboardhascontents:.
+
+gettextselection mimetype=<mimeType>
+
+    Request selection's content, which is returned via 'textselectioncontent', if the selection is text-only and relatively small.
+    However, for selections containing images and other embedded objects, or if the selection is a large text blob,
+    the response is 'complexselection'.
+
+paste mimetype=<mimeType>
+<binaryPasteData>
+
+    Paste content at the current cursor position.
+
+aichat: <json>
+
+    Send chat messages to the AI assistant. The JSON payload contains:
+    - messages: Array of chat messages in OpenAI format [{role, content}, ...]
+    - requestId: Unique identifier for matching the response
+    The server proxies the request to the configured AI provider and returns
+    the result via 'aichatresult' message. If the AI provider returns an
+    image, the result will contain imageData instead of content.
+
+aichatcancel: <requestId>
+
+    Cancel an in-progress AI chat request. <requestId> is the identifier
+    from the original 'aichat' message.
+
+callextension <callId> <extensionId> <kind> <name>
+<arguments>
+
+    Call a function of the installed code of the extension <extensionId> in the kit's JS UNO, and
+    reply via 'executescriptresult:' tagged with the same <callId>.  <arguments> occupies everything
+    after the first newline and is a JSON array of the arguments, where an empty <arguments> stands
+    for no arguments.  <kind> is one of
+
+    * 'remote': the function <name> that the files that the "remote" field of the extension's
+      manifest.json lists add to the object 'remote', where a <name> that starts with 'on' is
+      refused
+    * 'gas': the function <name> of the Apps Script add-on, run through the GAS runner of the kit
+      with the add-on's code files and libraries, with the arguments [<proxyId>, [<arg>, ...]]
+    * 'listen' or 'unlisten': add or remove the built-in listener for the document event <name>
+      ('selectionChanged' or 'modified'), which calls the JS-UNO proxy whose ID is the only argument
+
+    The server looks the extension up among the extension presets of the document's configuration
+    first, then among the built-in extensions.  When it cannot make a call of the message, it
+    replies with an 'executescriptresult:' whose "err" gives the reason.  <callId> is an opaque
+    string that the client picks for matching the resulting 'executescriptresult:'.
+
+proxyreturn <callId> <json-value>
+
+    Deliver the JSON-encoded return value of a JS-UNO listener proxy invocation back to the kit-side
+    proxy stub (which is spinning in Application::Yield waiting for it, cf. ProxyInvocation::invoke
+    in engine/jsuno/source/jsuno.cxx).  <callId> is the id that was sent out in the corresponding
+    'proxycall:' (whose payload contains a non-null callId iff the invoked listener method has a
+    non-void return type).  Only meaningful while a 'proxycall:' is still outstanding; spurious or
+    late 'proxyreturn' messages are silently ignored.
+
+insertfile name=<name> type=<type>
+
+    Inserts the file with the name <name> into the document, we currently
+    support:
+
+        type = 'graphic': The file has been previously uploaded using insertfile POST
+
+        type = 'graphicurl': The file is supposed to be downloaded by the core
+	                     itself; it does so from the URL provided in 'name'
+
+        type = 'comparedocuments': The file has been previously uploaded using insertfile POST
+
+        type = 'videobackground': The file has been previously uploaded using insertfile POST.
+                                  It becomes the looping, muted video background of the master
+                                  slide of the current slide, replacing any it had.
+
+        type = 'comparedocumentsurl': The file is downloaded from the URL provided in 'name'.
+                                      coolwsd downloads a URL on the WOPI host of the document
+                                      itself, with the WOPI proof headers, and the core gets the
+                                      downloaded file. coolwsd follows a redirect within that
+                                      host the same way. The core downloads a URL on any other
+                                      host itself, including another WOPI host.
+
+    In the mobile apps the message carries the file itself as data=<base64>
+    after the type, since the app cannot upload. There it also takes:
+
+        type = 'filepicker': Answers the 'filepicker:' request whose id is given
+                             as id=<n> after the data, the way 'filepickerresult'
+                             does on the server. <name> is URL-encoded and has the
+                             shape "<number>-<file name>", and the engine gets the
+                             file under its own file name. A name of another shape,
+                             or a file that cannot be written, gets an error and
+                             ends the request with no file.
+
+selectbackground name=<name>
+
+    Inserts a graphic file with the name <name> into the document as background.
+
+filepickerresult id=<n> [name=<name>]
+
+    Answers the 'filepicker:' request with id <n>. <name> is the name of a
+    file previously uploaded using the insertfile POST, URL-encoded here and
+    plain in the upload form. It has the shape "<number>-<file name>", and
+    the engine gets the file as a file URL inside the jail, in a directory of
+    its own under its own file name. Without a name, the user cancelled and
+    the request ends with no file. A name of another shape, or a file that
+    cannot be moved, gets an error and also ends the request with no file.
+
+linkpickerresult id=<n> [path=<path>]
+
+    Answers the 'linkpicker:' request with id <n>: <path>, percent-encoded, is
+    the path of the picked file relative to the document, as the integration
+    gave it in Action_PickLinkedFile. Without a path, the user cancelled. The server
+    asks the storage for the file the way it does for linkedfile list, stages
+    the copy and tells the kit
+        linkpickerresult id=<n> path=<path> file=<staged name>
+    or linkpickerresult id=<n> when the storage gives no file. The server takes
+    an answer to the last 'linkpicker:' request of the session only, and the
+    kit takes the answer of the server alone; it never gets the client's.
+
+slideimport insert file=<staged name> [source=<source name>] [slides=<i0,i1,...>]
+                   [at=<S>] [link=<0|1>] [time=<source time>]
+                   [sourcepositions=<p0,p1,...>]
+                   [as=<slides|section|presentation>] [id=<source section id>]
+                   [name=<source unit name>]
+
+    Inserts pages of a presentation staged in the jail into the open document.
+    Only Impress documents are served. The staged name is the file a remote
+    link wrote when it was asked to exportslides, which the server put in
+    the staging area of this document's jail; the insert takes it, so the file
+    leaves the staging area whether the pages are inserted or not. Slide
+    indices are 0-based standard-page indices, and no list at all inserts every
+    page of the file.
+
+    The pages are inserted before slide <S>; a missing or out-of-range <S>
+    appends them at the end. The pages keep the design of the file.
+
+    <source> names the source document as the user knows it, percent-encoded
+    like the staged name: a document name holding no path. link=1 keeps the
+    inserted pages bound to it, so that they can be refreshed from it later;
+    link=0, or no link at all, inserts plain copies. <source time> is the time
+    the source was last modified now, percent-encoded, recorded on the linked
+    pages so a later comparison tells whether they are up to date.
+
+    <sourcepositions> names the position each inserted page's slide holds in
+    the source, counted from one, in the order the staged file holds the pages:
+    one position per page or none at all. A page inserted with a position is
+    linked to that position rather than to one slide, so an update reads
+    whichever slide stands there; a page inserted without one is linked to the
+    identifier of the slide it came from.
+
+    as= says what the pages go in as. as=slides, the default, inserts them as
+    slides. as=section inserts them as a section of their own that holds the
+    section of the source they make up: <source section id> names that section
+    by the identifier the source reports for it in slidesections:, and <source
+    unit name> its name, both percent-encoded and both given. The section
+    is named like the source section. With link=1 the section is linked to the
+    source section, so that a later update can add and remove slides as the
+    source section gains and loses them; without it the section is a plain
+    section of this document. The pages go in at <S>. A section ends where the
+    next one starts, so the pages that follow them get a section of their own:
+    a section that started at <S> starts after the new pages, and the rest of
+    the section the pages went into keeps its name in a section of its own, or
+    takes the default name when it was in no section. as=presentation inserts
+    every page of the staged file at <S>, in the sections of that file, with
+    the pages outside any section first in a section named <source unit name>,
+    the name of the source document, which a presentation insert gives and
+    which is not empty. With link=1 the whole presentation is linked to the
+    source, and so is each section the file identifies, the section of the
+    pages outside any section, and each page; without it they are plain
+    sections and slides of this document. A section insert takes no
+    sourcepositions, a presentation insert takes no slides=, no sourcepositions
+    and no id=, and a slides insert takes no id= and no name=; an insert of any
+    other shape is answered kind=syntax. The slides, the sections and their
+    links are one undo step. A source section id that is no GUID, or a name
+    longer than 128 characters, inserts nothing and is answered kind=syntax.
+    The reply is
+        slideimport: {"status":"inserted","count":<K>}
+
+    Errors are reported as
+        error: cmd=slideimport kind=<syntax|cantload|failure|nosource>
+    where cantload means no file is staged under that name, failure covers an
+    insert the document refused, including one a view that cannot edit asked
+    for, and nosource means an insert that asks for links without naming a
+    source document.
+
+exportslides [slides=<p0,p1,...>|guids=<g0,g1,...>]
+
+    Writes the given pages of this document out as a presentation of their own,
+    named by the part identifiers a presentationinfo: reports, or by the
+    identifier each page keeps in ODF, which is what a document holding pages
+    read from this one records for them. No list at all writes every page out.
+    The reply is the presentation itself, as a binary frame
+        exportslides: {"status":"written"}\n<the file>
+    so a document is reached the same way whichever node serves it.
+
+    One export carries at most 100 MB, as the file travels as one frame and is
+    held in memory whole. The pages are written before their size is known, so
+    a document whose chosen pages come to more than that is answered
+        exportslides: {"status":"failed","kind":"toolarge"}
+    and no file travels with it.
+
+    A client of this document sends it through remotedoccommand, to a document
+    this one is related to, and wsd takes the reply: it writes the file into the
+    staging area of this document's jail and answers the client with the name it
+    was staged under alone,
+        exportslides: {"status":"staged","name":"<staged name>"}
+    or {"status":"failed"} when it could not be staged. A path of another jail
+    is nothing a client is given. The staged name is what a slideimport insert
+    or a slidelink update then names.
+
+    Writing pages out takes the content of the document into a file of its own,
+    so a host that allows no export, or that has what leaves the document
+    watermarked, is answered
+        error: cmd=exportslides kind=failed
+    before any page is written.
+
+linkedfile list
+
+    Reads the files that sections of a text document link to, the chapters of
+    a master document for example. The reply is
+        linkedfiles: {"links":[{"id":"<path>","url":"<url>","section":"<name>",
+                                "filter":"<filter>","readable":<true|false>},...]}
+    one entry per linked section. <path> is the path of the file relative to
+    the document, as plain text and not percent-encoded, with / between its
+    folders, as chapter1.odt or ../shared/chapter2.odt,
+    url is where the document resolves it, left out for a client of the server,
+    as it names a file in the jail, section the section that shows it,
+    filter the filter that reads it, and readable whether the kit can read it,
+    from where it is or from a copy the server gave it. A document that links
+    to nothing, and a document that is not a text document, gives an empty
+    list.
+
+    When CheckFileInfo says SupportsLinkAccess, the server asks the
+    storage for the files the kit cannot read, once the user of a view that
+    may change the document allowed its links to be updated (allowlinkupdate):
+    it POSTs
+        {"Kind":"relative","RelativePaths":["<path>",...]}
+    to <WOPISrc>/linkaccess, with at most 64 paths of at most 1024 bytes each.
+    Only relative paths are asked for: not one from the root, a URL or a
+    drive. The storage answers
+        {"Links":[{"RelativePath":"<path>","Status":<status>,
+                   "WOPISrc":"<WOPISrc>","AccessToken":"<token>",
+                   "PersistentLink":"<reference>",
+                   "LastModifiedTime":"<time>"},...]}
+    resolving each path against the folder of the document; PersistentLink,
+    the storage's own reference for the file, and LastModifiedTime are
+    optional. The path comes
+    out of the content of the document, so the storage gives a file only when
+    the user may read it, and decides whether a path that leads out of the
+    folder of the document by .. is answered. An entry whose
+    Status is not 200, absent counting as 200, and a path without an entry,
+    are files the storage does not give. For the others the server downloads
+    <WOPISrc>/contents with that access token, only from the WOPI host of the
+    document, into the staging area of the jail, and gives the copy to the kit
+    with linkedfile source. The kit reads the file from the copy for the rest
+    of the session, and the document keeps linking to the path it had. The
+    question, the copies and the answers of the kit to them are the server's
+    own and are not sent to the client.
+
+    The same endpoint answers the slides of a presentation, which name their
+    sources by persistent links: the server POSTs
+        {"Kind":"persistent","PersistentLink":"<first>",
+         "PersistentLinks":["<link>",...]}
+    and reads the entries of a Links array by their PersistentLink, each
+    with a Status, WOPISrc, AccessToken, BaseFileName and LastModifiedTime,
+    and optionally RelativePath, the path of the file relative to the
+    document that asks. A storage that predates Kind tells the two by their
+    other fields. SupportsLinkAccess says that the storage answers both
+    kinds: one endpoint for the sources of slides and the files of
+    sections.
+
+    A file the storage knows nothing of at its path (Status 404, or no
+    entry) that the document kept a reference for, coext:source-document of
+    text:section-source, is asked for again by that reference: a question
+    of the persistent kind. The reference comes out of the document, which
+    anyone who may edit it could have written, so the file it names is not
+    read on the way: the question carries "MetadataOnly":true, and the
+    client is told that the file moved, and where to, RelativePath of the
+    answer. A file the storage names without a RelativePath stays missing.
+    Only when the user reads that one file anew, linkedfile refresh with its
+    id, after the view was told that it moved, and the storage names the same
+    RelativePath again, is the file asked for with its contents, and the copy
+    is given to the kit for the path the document links to, which stays as
+    it was; or the user links the file where it is now with linkedfile
+    relink. A question answered without a Links array, as by a
+    storage that answers the other kind only, leaves every file it asked for
+    failed, unless the access was refused.
+
+    The content of a copy, fetched with
+    the access of one user, becomes content of the document: every view of
+    the document shows it, and a master document that saves the content of
+    its links as well keeps it.
+
+    When the user asks to read the linked files anew, with Update in the
+    Navigator of a master document for example, the kit tells the server
+        linkedfilesrefresh: <the list as in linkedfiles:>
+    with the files the user asked for, every file or those of the sections
+    the user chose. The server asks the storage for every file of the list
+    again, the readable ones too, and gives the kit fresh copies the same
+    way: a copy is what the storage had when it was made. In the apps the
+    message goes to the client, and the client of the Android and the iOS
+    app posts
+        LINKEDFILESREFRESH <the list>
+    to the app. The Android app copies the files again from the folder trees
+    the user allowed and sends linkedfile source for the fresh copies; the iOS
+    app reads the files through file coordination, which brings a file of a
+    cloud provider up to date, and sends allowlinkupdate. The desktop apps
+    read the files where they are and need neither.
+
+    With SupportsLinkAccess the server also sends linkedfile
+    enablepick to the kit, once a view that may change a text document loaded
+    it, so that the Navigator of a master document offers Insert > File: the
+    user picks the file in the storage, see 'linkpicker:'. An integration
+    whose page does not answer UI_PickLinkedFile leaves Insert > File doing
+    nothing. Once the Navigator inserted the section that links to the picked
+    file, the kit tells the server
+        linkedfileschanged: {}
+    which the server does not forward to the client: every view that may
+    change the document asks the kit for its linked files, and each is sent
+    the remote links list with the new file.
+
+linkedfile relink id=<path> path=<new path>
+
+    Sent by a client of a view that may change the document: the sections
+    that link to the file with the path <path>, which the storage found
+    again by its reference, link to it at <new path> from now on. Both are
+    relative to the document and percent-encoded. The server takes it only
+    for the new path the storage gave for that file, and answers anything
+    else with error: cmd=linkedfilerelink kind=notmoved. It downloads the
+    file from <new path>, as a check of the files downloads none, and answers
+    error: cmd=linkedfilerelink kind=failed when the storage gives no copy.
+    It gives the kit the copy with linkedfile source id=<path>, then
+        linkedfile relink id=<path> path=<new path> [time=<time>]
+    which links the sections there, reading the copy, and replies
+        linkedfile: {"status":"relinked","id":"<path>","path":"<new path>",
+                     "count":<sections>}
+    to the client, or error: cmd=linkedfilerelink kind=<syntax|failed|notlinked>.
+    Reading the file anew, as any update of a link does, clears the undo
+    history.
+
+linkedfile refresh [id=<path>]
+linkedfile check
+
+    Sent by a client of a view that may change a text document whose storage
+    says SupportsLinkAccess; any other view is answered with
+    error: cmd=linkedfile kind=notallowed. refresh reads the file with the
+    percent-encoded path <path> anew, or every file without one, as
+    linkedfilesrefresh: does; it is also the user allowing the links to be
+    updated, as with allowlinkupdate, for every link of the document, also
+    with an id: the server then fetches the files the kit cannot read as
+    well. Only refresh with an id reads a file that moved, where the storage
+    found it by its reference, and only once the view was told it moved. check asks the storage what it has of every file,
+    without its contents: the question of the relative kind carries
+        "MetadataOnly":true
+    and the storage may leave WOPISrc and AccessToken out of its answer.
+    Nothing is downloaded. A file the storage knows nothing of at its path is
+    asked for by its reference as well, with MetadataOnly too.
+
+    The server checks the files the same way once a view that may change the
+    document loaded it, before the user allowed any update, but only when the
+    document keeps when a file was last modified (coext:source-modified-time,
+    sourceModifiedTime of linkedfiles:): only then can the client tell that a
+    file changed since. No content is fetched before the user allows it.
+
+linkedfile source id=<path> file=<staged name> [source=<reference>] [time=<time>]
+
+    Sent by the server alone, never by a client: the kit reads the linked file
+    with the path <path> from the file staged as <staged name>. source= is the
+    storage's own reference for the file, its PersistentLink, and time= when
+    the file was last modified, its LastModifiedTime, from the linkaccess
+    answer. All are percent-encoded. The document keeps the reference at once
+    and the time once the sections read the copy, and saves both as
+    coext:source-document and coext:source-modified-time of
+    text:section-source; linkedfiles: reports them as source and
+    sourceModifiedTime of each entry. The reply is
+        linkedfile: {"status":"registered","id":"<path>","count":<sections>}
+    or error: cmd=linkedfile kind=<syntax|failed|notlinked>.
+
+    In the apps, where the client is the app's own, the app sends it, and
+    file= may be a file URL of a copy the app made or of the file where the
+    app may read it. After a load, the client of an app sends linkedfile list
+    for a text document, and when files are not readable it offers the user
+    to allow access, posting
+        GRANTLINKEDFILES {"links":[<the unreadable entries of linkedfiles:>]}
+    to the app, which asks the user for the folder, makes the files readable
+    with linkedfile source or in place, and sends allowlinkupdate.
+
+originaldocumenturl url=<file URL>
+
+    Sent by an app that works on a copy of the file the user opened, when it
+    saves the copy as another file: the URL, percent-encoded, of that file.
+    The relative links of the document are written for it from then on. Only
+    an app sends it.
+
+slidelink list
+slidelink break unit=<slide|section|presentation> id=<id> [deep=<0|1>]
+slidelink update source=<source name> file=<staged name> [time=<source time>]
+                 [unit=<slide|section|presentation> id=<id>] [name=<unit name>]
+                 [keep=<0|1>]
+
+    Reads the links the document holds to the slides, the sections and the
+    whole decks of other documents, refreshes them from a source, and takes a
+    link off. Only Impress and Draw documents hold such links. A link holds a
+    copy of one unit of a source document, a slide, a section or the whole
+    presentation, in a run of slides of this document. A source is the
+    persistent link of the source document, the
+    value a link records: the reference the storage resolves to that document,
+    which is no address the server reads itself. The server matches it against
+    the remote links of the document, and for one no remote link stands for it
+    asks the storage, when CheckFileInfo says SupportsLinkAccess; a refresh
+    then reads the remote link it stands for. A source name is any text without
+    a control character, at most 1024 bytes long. The source name, the WOPISrc
+    and the staged name are all percent-encoded.
+
+    A client sends all three. An update names a file the server staged in the
+    jail, which is what an exportslides of a remote link comes to, so the kit
+    reads only a file of its own jail and never a location. An update may add
+    a time, the time the source was last modified now, which the refreshed
+    links record so a later comparison tells whether they are up to date.
+
+    A break and an update name a unit of this document by unit= and id=
+    together: the unit is slide, section or presentation, and <id> the
+    identifier the link list reports for it, a GUID, percent-encoded. The two
+    may come in any
+    order among the optional tokens, and each token of a command comes once. A
+    unit of another kind, an identifier that is no GUID, or one of the two
+    tokens without the other is answered kind=syntax.
+
+    list: the reply is
+        slidelinks: {"links":[{"unit":"<slide|section|presentation>","id":"<id>",
+                               "parent":"<id>","source":"<source document>",
+                               "sourceId":"<id>","name":"<name>",
+                               "lastModifiedTime":"<time>","sourceHash":"<hash>",
+                               "slides":["<part>",...]},...],
+                     "sources":[{"source":"<source document>","name":"<name>"},...]}
+    The links are one flat array in document order: a presentation, then the
+    sections it spans, each followed by the slides it spans. The unit says
+    what the link holds a copy of: one slide of the source, one section of
+    it, or the whole presentation. <id> is the part of the linked page for a
+    slide, the
+    identifier of the section for a section, as the slidesections list names
+    it, and an identifier of the link's own for a presentation. parent is the
+    innermost link that spans the unit: the section that spans a slide, else
+    the presentation that spans it, or empty. source is the source document.
+    sourceId is the slide or the section in the source: the identifier of the
+    source slide, the name a slide holds by its position when the link follows
+    a position, or the identifier of the source section. It is empty for a
+    presentation, and for the section of a presentation that holds the slides
+    of the source outside any section, which names no section of the source.
+    name is the name the slide or the section had in the source when it was
+    last read, empty for a slide that has no name of its own, or the name of
+    the source document for a presentation and for that section.
+    lastModifiedTime is the time the source was last modified when the unit
+    was last read, empty when none was recorded; comparing it with the
+    source's current time tells whether the link is out of date. sourceHash
+    is the content hash the source slide had when a slide link was last read,
+    as slidecontenthashes: reports it, empty when none was recorded and for a
+    section and a presentation; a slide link is out of date when its source
+    slide reports another hash. slides lists
+    the parts the link spans, in slide order. A page linked to a file by its
+    path is no link of this list, since a refresh has no way to reach it. A
+    document that links to nothing reports an empty array.
+
+    sources lists the source documents the document keeps on its own, whether
+    or not a link reads from one, in the order they were recorded: source is
+    the persistent link and name the name the document had when it was
+    recorded, or empty. A source is recorded there on a remotelinkkeep of
+    one of the remote links of the document, and taken out by a
+    remotelinkkeep with keep=0 or a remotelinkremove, so a file a user chose
+    to keep is saved with the document and listed for the next user who
+    opens it. A remote link nobody chose to keep is not recorded. A source
+    linked as a whole presentation is kept as well, from the linking on, and
+    stays kept when that link is taken off. The kit sends the list again when
+    the kept sources change, as it does for the links.
+
+    A link holds while its unit spans the slides it was linked with, in that
+    order: the one page for a slide, the same slides in the same order for a
+    section, and the same sections in the same order for a presentation. A
+    slide inserted into a section, removed from it or moved within it ends the
+    link of the section, and the section is then left out; undoing the change
+    puts it back. A section added to a presentation, taken out of it or moved
+    within it ends the link of the presentation the same way. A slide that an
+    edit took its own link off stays among the slides of its section, and a
+    section that lost its link stays among the sections of its presentation.
+    The kit sends the list on its own, to
+    every view of the document, whenever the links listed there change: when a
+    link is made or taken off, when an edit of a linked page or of the slides
+    of a section ends a link, and when an undo or a redo brings it back. A
+    client therefore learns of a link that went or came back without asking
+    for the list again, and so does every other view of the document,
+    whichever view made the change.
+
+    break: takes the link off the unit it names, which keeps the slides it
+    holds and becomes a unit of this document alone, so a later refresh of
+    that source leaves it as it is. With deep=1 every link beneath comes off
+    as well: each slide of a section loses its link to its source slide, as a
+    break of each slide would do, and so does each section and each slide of a
+    presentation. With deep=0, or with no deep=, the links beneath stay. This
+    is one undo step, and undoing it gives every link back. The reply is
+        slidelink: {"status":"broken","unit":"<slide|section|presentation>","id":"<id>"}
+    A unit that is linked to nothing is answered kind=notlinked, a view that
+    cannot edit kind=failed, and a deep= that is neither 0 nor 1 kind=syntax.
+    The fresh link list arrives on its own, as above.
+
+    update: refreshes the links to <source name> from <staged name>, a file
+    previously uploaded using the insertfile POST that holds the slides of that
+    source. This is the message wsd sends the kit once it has the content of a
+    source as a local file. The kit reads only the staged file, never a
+    location, and removes the file once the refresh is done. With no unit,
+    every link of the source that is under no other link is refreshed: each
+    linked slide outside a linked section or presentation, each linked section
+    outside a linked presentation with the slides it spans, and each linked
+    presentation with the sections and the slides it spans. With unit= and id=
+    that one link alone is refreshed, and
+    the other links to the source keep their slides and the time they record;
+    a unit that is not linked to <source name> is answered kind=notlinked. The
+    whole refresh is one undo step.
+
+    A slide is read from the file by the identifier of its source slide, or by
+    its position when the link follows one. A slide whose source slide has in
+    the file the content hash the link recorded is left as it is, with the
+    part it holds, and records the time. A section is read by the identifier
+    of its source section, which the file lists among the sections of its
+    pages, and holds the slides of that section and no other slide, in that
+    order, so slides added to the source section come in, slides taken out of
+    it go, and a slide edited in this document is replaced as well; a client
+    asks the user before it sends this. A slide of a section or a presentation
+    that is left as a slide link is, by its content hash, keeps its part, and
+    count is the number of slides that were read. A presentation is read
+    whole, every page and every section of the file: a section the file still
+    lists is read again in place and keeps its identifier here, a section new
+    to the file comes in, one the file no longer lists goes, and the pages
+    outside any section stay in the section named after the source document.
+    With keep=1 the file holds single slides of the source and not its deck:
+    a section and a presentation keep the slides and the sections they hold,
+    and each slide link they span is read as a slide link is. A client sends
+    it when the unit holds the slides its source unit holds now, in that order.
+    The slides keep the design of the source, as a refreshed page does. <unit
+    name> is the name the unit has in the source now, percent-encoded, and
+    goes with a unit; for a presentation it is the name of the source
+    document. Without it a section takes the name the file lists for its
+    source section, since the file carries the sections of its pages under the
+    names they have in the source, and a presentation keeps the name it
+    recorded. A section follows that name while its own name is still the name
+    the source section had at the last read, and keeps a name given to it in
+    this document. A unit the file holds nothing for, or whose slides
+    could not be read, keeps the slides it holds, and those slides are
+    reported. Each refreshed page is the page read for it, so it holds a new
+    part; the reply is therefore the fresh link list followed by
+        slidelink: {"status":"updated","source":"<source document>",
+                    "unit":"<slide|section|presentation>","id":"<id>",
+                    "count":<K>,"notUpdated":["<part>",...]}
+    where unit and id are those of the command and are left out when it named
+    none, <K> counts the slides that were replaced, and notUpdated lists the
+    parts of the slides the file held nothing for.
+
+    Errors are reported as
+        error: cmd=slidelink kind=<syntax|notlinked|failed>
+               [source=<source name>] [unit=<slide|section|presentation> id=<id>]
+    where notlinked means no link of the document is to that source, that the
+    unit an update names is not linked to it, or that the unit a break names
+    is linked to nothing, and failed means the staged file could not be read,
+    or the view cannot edit. An answer of an update names the source it was
+    sent for, and an answer of a break or of an update that carries both unit=
+    and id= names them as the command spelled them, so that a reader of these
+    messages tells the answers of one command of the family from those of
+    another. A command too malformed to say what it was for names neither.
+
+key type=<type> char=<charcode> key=<keycode> [sequence=<sequence>]
+
+    <type> is 'input' or 'up', <charcode> and <keycode> are numbers.
+
+    sequence is an optional number that the client increments for every
+    key, textinput, removetextcontext, textcursor and setcellcursor
+    message, for every mouse message except a move with no button down,
+    and for every setobjecttransform, setobjecthandle, setobjectcontrolpoint,
+    setobjectgluepoint, setobjectpoints and cropobject message. A
+    selectobjects message may have one too. It is always the last token
+    of the message. The kit reports the newest one
+    it has applied, so the client can tell which of its inputs a message
+    reflects. The invalidatecursor, cellselection, a11ycaretchanged and
+    a11ytextselectionchanged payloads have it as their inputSequence
+    field. The vector primitives frames have it in their header line:
+    zstdvectorprimitives: inputSequence=<sequence>
+    zstdvectorprimitivesdelta: inputSequence=<sequence>
+    and an uncompressed response has it after the command name:
+    commandvalues: inputSequence=<sequence> {...}
+    The cellcursor, textselection, cellselectionarea, cellautofillarea and
+    cursorvisible messages have it after their payload:
+    cellcursor: <payload> inputSequence=<sequence>
+    and a CellRangeMarker statechanged payload has it as its inputSequence
+    field. A kit that has seen no sequence yet leaves it out.
+
+textinput id=<windowId> text=<text> [sequence=<sequence>]
+
+    Inserts <text>, which is URI encoded, at the caret of the window
+    <windowId>, 0 for the document itself. sequence is the optional
+    input sequence number, see the key message.
+
+windowkey id=<windowId> type=<type> char=<charcode> key=<keycode> [sequence=<sequence>]
+
+    The key message for the window <windowId>, such as a dialog.
+    sequence is the optional input sequence number, see the key message.
+
+load <pathname>
+
+    Deprecated.
+
+load [part=<part>] url=<url> [timestamp=<time>] [lang=<locale>] [deviceFormFactor=<device type>] [timezone=<timezone>] [vectorRendering=true] [options=<options>]
+
+    part is an optional parameter. <part> is a page identifier, or the
+    part's index in document order written in decimal form. The view opens
+    on that part.
+
+    timestamp is an optional parameter.  <time> is provided in microseconds
+    since the Unix epoch - midnight, January 1, 1970.
+
+    lang specifies the locale to which we should switch before loading the
+    document
+
+    deviceFormFactor specifies the form factor of the device the client is running on
+    it can be one of the following: 'desktop', 'tablet', 'mobile'
+
+    vectorRendering=true says that the client draws the slides of a
+    presentation from vector primitives instead of tiles. The client does
+    not know the type of the document when it loads, so it sends this for
+    every type, and the engine reads it only for a presentation. The
+    engine reads it only from the load that opens the document, so a
+    client that joins an open document does not change it. After the
+    load, a presentation or a drawing is drawn from vector primitives
+    from the time a view asks for them, until every view that asked has
+    sent .uno:DrawFromTiles.
+
+    timestamp is in tzfile(5) format. For example: Pacific/Auckland.
+
+    options are the whole rest of the line, not URL-encoded, and must be valid JSON.
+
+editwithpassword password=<password>
+
+    Provides the password that allows editing a document that has a
+    separate password for modifying. Such a document loads in
+    read-only mode, and every view stays read-only until it has sent
+    the correct password with this message. Only the view that sent
+    the password becomes editable: the other views stay read-only
+    until each of them sends the password itself.
+
+    <password> is URL-encoded, so it can contain spaces.
+
+    On success the server answers:
+
+        editwithpassword: success
+
+    and the view can switch to edit mode. On failure an error is
+    returned:
+
+    * kind=wrongpassword - the password did not match and the view
+      stays read-only.
+
+    * kind=notallowed - the view has no write permission, or the
+      document has no separate password for modifying.
+
+    * kind=syntax - the password parameter was missing or empty.
+
+    * kind=failed - the password matched, but the document could not
+      be reopened for editing. The view stays read-only.
+
+coolclient <major.minor[-patch]> [ <timestamp> <perfcounter> ]
+
+    Upon connection, a client must announce the version number it supports.
+    major: an integer that must always match between client and server,
+           otherwise there are no guarantees of any sensible
+           compatibility. This is bumped when API changes.
+    minor: an integer is more flexible and is at the discretion of either party.
+           Security fixes that do not alter the API would bump the minor version number.
+    patch: an optional string that is informational.
+
+    timestamp: the value of the JavaScript Date.now(), i.e. integer number of milliseconds since
+           the Unix epoch.
+
+    perfcounter: the value of the JavaScript performance.now() function at the same time.
+            This is also in milliseconds but can be a floating point number and can be up to
+            microsecond precision.
+
+            The timestamp and perfcounter are used by the server to translate performance
+            counter values from the client for Trace Event logging into absolute timestamps.
+
+mouse type=<type> x=<x> y=<y> count=<count> [buttons=<buttons>] [modifier=<modifier>] [sequence=<sequence>]
+
+    <type> is 'buttondown', 'buttonup' or 'move', others are numbers.
+    sequence is the optional input sequence number, see the key message.
+
+ping
+
+    requests a 'pong' server message.
+
+debugdropconnection
+
+    Debug builds only. The server closes this connection without a close
+    frame, the way a broken network does, so that a test can watch what the
+    server does with a browser that vanished. A release build answers
+    'error: cmd=debugdropconnection kind=unknown'.
+
+
+resetselection
+
+saveas url=<url> format=<format> [pdfver=<version>] [fullsheetpreview=true] [takeownership=true] [options=<options>]
+
+    <url> is a URL, encoded. <format> is also URL-encoded, i.e. spaces as %20 and it can be empty
+    <version> is the PDF version of a PDF export, such as PDF/A-2b or PDF-1.7
+    fullsheetpreview=true exports each sheet of a spreadsheet as one page
+    takeownership=true makes <url> the document's own file. Apps only, ignored on a server
+    options are the whole rest of the line, not URL-encoded, and can be empty
+    If <url> uses 'wopi:' as the protocol, the path is treated as the path on
+    the wopi host.
+
+selecttext type=<type> x=<x> y=<y>
+
+    <type> is 'start', 'end' or 'reset', <x> and <y> are numbers.
+
+windowselecttext id=<dialogId> swap=<true|false> x=<x_position> y=<y_position>
+
+    This protocol is used to notify the system about text selection within a window, including the option to swap the mark and cursor roles.
+
+    - id=<dialogId> : Specifies the ID of the dialog window where the selection is happening.
+    - swap=<true|false> : Indicates whether the mark/cursor roles should be swapped. If swap=true, the mark and cursor positions are swapped.
+    - x=<x_position> : The x-coordinate of the selection position.
+    - y=<y_position> : The y-coordinate of the selection position.
+
+selectgraphic type=<type> x=<x> y=<y>
+
+    <type> is 'start' or 'end' <x> and <y> are numbers.
+
+inplaceobjectarea x=<x> y=<y> width=<width> height=<height>
+
+    Moves and resizes the object that is currently active for in-place editing, for
+    instance a chart opened for editing by double-clicking it. All four are numbers in
+    twips, the same unit the 'graphicselection:' message reports with "INPLACE".
+
+    The area is a request, not an instruction: core narrows it for an object protected
+    against moving or resizing, and clamps it to the page. The area finally taken comes
+    back as a fresh 'graphicselection:' "INPLACE" message, so the client should take its
+    handles from that rather than from what it asked for.
+
+setclientpart part=<partNumber>
+
+    Informs the server that the client changed to part <partNumber>.
+
+selectclientpart part=<partNumber>
+
+    Informs the server that the client changed the selection state of <partNumber>.
+    The server sends no reply.
+
+Part identifiers of a presentation or drawing document are the pages'
+GUIDs in braced form, {1BE1A269-4A03-4202-ACFE-0204C5E9BE1F}, not indexes
+into the page list. The identifiers carry no order: to reach a
+neighbouring page, find the page's position in the status message's page
+list and take the identifier listed next to it. The status message lists
+each page's identifier as part, in document order. A page keeps its
+identifier when other pages are moved, inserted or deleted, and across
+save and reload when the file format stores it (extended ODF and OOXML
+do). Because the tile cache keys carry the part identifier, the cached
+tiles of a page stay valid when the page order changes. The identifiers
+of the pages a mode addresses come from that mode's page list: the
+standard pages, the master pages, the notes pages, the notes master
+pages or the handout master page. Every message that
+names a part uses these identifiers for such documents - the tile,
+tilecombine, setclientpart, selectclientpart and getslide requests, and
+the tile:, delta:, invalidatetiles:, setpart:, curpart: and status:
+(selectedpart) responses. The load message's part option takes either
+form, a page identifier or a positional index. Text and spreadsheet
+documents use plain part indexes throughout, written in decimal form.
+
+moveselectedclientparts position=<positionNumber>
+
+    Moves the selected parts to a new position.
+
+setpage page=<pageNumber>
+
+    Valid only for text documents.
+    Informs the server that the client changed to page <pageNumber>.
+
+status
+
+styles
+
+tile part=<partNumber> width=<width> height=<height> tileposx=<xpos> tileposy=<ypos> tilewidth=<tileWidth> tileheight=<tileHeight> [timestamp=<time>] [id=<id>] [oldwid=<wireId>]
+
+    Parameters are numbers except wireId which is an opaque string
+    identifier unique to this tile.
+
+    Note: id must be echoed back in the response verbatim. It is used
+    when rendering slide previews of presentation documents, and not
+    for anything else. It is only useful to JS part and will break it
+    if not returned in the response.
+
+    For a presentation or drawing document the part is the page's
+    GUID. The page is rendered from whichever index it holds at render
+    time, so the picture is of that page even if the pages were
+    reordered after the request was sent. A request naming a page that
+    no longer exists is not rendered.
+
+tilecombine <parameters>
+
+    Accepts same parameters as the 'tile' message except that
+    parameters 'tileposx', 'tileposy' and 'oldwid are
+    comma-separated lists, and the number of elements in each must be
+    same.
+
+    if oldwid=0 this forces returning from the previous keyframe
+    for this tile - suitable for force-refreshing the data.
+
+dialog <command>
+
+    <command> is unique identifier for the dialog that needs to be painted.
+
+uno <command> [arguments]
+
+    <command> is a line of text.
+    [argments] - JSON encoded arguments for the UNO command
+
+save dontTerminateEdit=<value> dontSaveIfUnmodified=<value>
+
+    A wrapper over UNO save command. A non-zero integer <value> is considered true (non-integer
+    values such as 'true' are not allowed). 'dontTerminateEdit' means not terminating the edit
+    session in spreadsheets when saving the document. In most cases, you should set it to
+    non-zero. 'dontSaveIfUnmodified' when set to non-zero skips saving the document when it is
+    unmodified.
+
+savetostorage force=<value>
+
+    Saves the files to storage. A 'save' command automatically saves the file to
+    storage almost always except in the case where there is a document conflict
+    i.e document in the storage is changed behind our back. We might need to do
+    call this command with force=1 in that case to forcefully save it to storage
+    after asking from the user. With force=1 storage gets the document as it is
+    now, with the edits made since the last save.
+
+clientvisiblearea x=<x> y=<y> width=<width> height=<height>
+
+    Invokes lok::Document::setClientVisibleArea().
+
+outlinestate type=<type> level=<level> index=<index> state=<state>
+
+    <type> is 'column' or 'row', <level> and <index> are numbers, <state> is 'visible' or 'hidden'.
+
+    Invokes  lok::Document::setOutlineState().
+
+selectobjects ids=<ids> [sequence=<sequence>]
+
+    <ids> is a comma separated list of the unique ids of drawing objects, the ones the render
+    geometry of a page names its objects by, and it is empty to ask for no selection at all.
+    Marks those objects in this view and nothing else, the way a click on them would. The objects
+    of one selection all sit at the same level, directly on the page or in one and the same group;
+    an id naming an object elsewhere, or naming nothing on the page the view shows, is left out.
+    sequence is the optional input sequence number, see the key message.
+
+convertobjects ids=<ids> to=<to>
+
+    <ids> is a comma separated list of the unique ids of drawing objects, as for selectobjects,
+    which all sit at the same level. <to> is what they become: 'curve' for curves, 'polygon' for
+    polygons with straight edges, 'contour' for the outline of the area that each object and its
+    line cover, and 'editable' for paths whose straight edges are lines and whose curved edges
+    stay curves. Converts them as one undo step. A group is not converted, its members are. Each
+    new object keeps the id of the object it replaces. Nothing changes for a read-only view, for
+    another <to>, for an id that names nothing on the page the view shows, for an object this
+    view cannot mark, for a placeholder that the layout of the page places, or for objects at
+    different levels.
+
+deleteobjects ids=<ids>
+
+    <ids> is a comma separated list of the unique ids of drawing objects, as for selectobjects,
+    which all sit at the same level. Deletes them as one undo step, with each group or 3D scene
+    that is left empty. The selection of the view loses the objects that are deleted and keeps
+    the others, and a view that edits the text of one of them ends that edit first. Works in a
+    presentation or a drawing. When nothing is deleted, the answer is
+    'error: cmd=deleteobjects kind=failure ids=<ids>', with the <ids> of the message: for a
+    read-only view, for another kind of document, for an id that names nothing on the page the
+    view shows, for an object this view cannot mark, for a placeholder that the layout of the page
+    places, for a comment, for an object inside a diagram, or for objects at different levels. A
+    diagram as a whole is deleted.
+
+setobjecttransform to=<mappings> as=<what> [sequence=<sequence>]
+
+    <mappings> holds one item per object, separated by semicolons. An item is the unique id of a
+    drawing object, the one the render geometry of a page names it by, then the six numbers of
+    the mapping it is to be drawn by - a, b, c, d, e and f - all separated by commas. The
+    mapping takes the object's own square, whose corners are 0 and 0 and 1 and 1, onto the
+    page, in twips: the first corner goes to e and f, and the other four numbers say which way
+    and how far its own two axes run. A mapping whose two axes are turned over against each
+    other turns the object over. <what> is "move", "scale", "turn" or "shear", and names the
+    step it can be undone with.
+
+    Gives every one of those objects the mapping named: it keeps what it is and only its place,
+    its size, its turn and its shear become what the mapping says. The whole of it is one step to
+    undo. A client that works a drag out for itself hands over what it drew this way, rather than
+    asking for a handle of the selection to be moved.
+
+setobjectcontrolpoint id=<id> at=<at> x=<x> y=<y> withtheshape=<withtheshape> [sequence=<sequence>]
+
+    <id> is the unique id of a drawing object, the one the render geometry of a page names it by,
+    and <at> counts the points a custom shape is shaped by, from zero, in the order the shape
+    offers them. <x> and <y> are where that point is to go on the page, in twips.
+    <withtheshape> is 1 to carry the shape along where the point is one that moves it, which is
+    what the tail of a callout does when it is dragged without a modifier, and 0 otherwise.
+
+    The shape reads such a point as the value it shapes itself from and holds it to whatever that
+    value may be, so the place named here is a wish and what the shape makes of it is the answer.
+    One step to undo. Naming an object that is not a custom shape does nothing.
+
+setobjecthandle id=<id> kind=<kind> polygon=<polygon> point=<point> at=<at> x=<x> y=<y> [ortho=<ortho>] [sequence=<sequence>]
+
+    <id> is the unique id of a drawing object, the one the render geometry of a page names it by,
+    and the four after it name one of that object's handles as the render geometry reports it:
+    <kind> is the kind of handle, <polygon> and <point> say which point of which polygon it
+    belongs to, and <at> is the number the object itself gives the handle, for the handles that
+    are told apart by nothing else. <at> is -1 where the three before it already name the handle.
+    <x> and <y> are where the handle is to go on the page, in twips. <ortho> is 1 for the move
+    the office makes while Shift is held, and 0 or left out for a free move.
+
+    The object reads such a move its own way: the corner radius of a rectangle, the angle a piece
+    of a circle begins at, the offset of a measurement. One step to undo. Nothing happens where
+    the object has no handle of that name or will not have that one dragged.
+
+    A point a custom shape is shaped by is not moved this way: it has setobjectcontrolpoint,
+    which says in the command whether the shape is carried along, where this one would leave
+    that to be read off the drag that is driving it.
+
+setobjectgluepoint id=<id> glue=<glue> x=<x> y=<y> [sequence=<sequence>]
+
+    <id> is the unique id of a drawing object, the one the render geometry of a page names it by,
+    and <glue> is the glue id of one of the points that object was given for a connector to tie
+    itself to: the number the point keeps on the object, which the render geometry reports as
+    its id and a connector tied to it names it by. <x> and <y> are where that point goes on the
+    object: 0 and 0 is its upper left corner and 1 and 1 its lower right one, which is how the
+    render geometry reports such a point. Moves it there in one step that can be undone. The
+    object holds such a point either as a share of its own size or as a distance of its own, and
+    it keeps the way it holds it.
+
+insertobjectgluepoint id=<id> glue=<glue> x=<x> y=<y>
+
+    <id> is the unique id of a drawing object, the one the render geometry of a page names it by.
+    <glue> is the glue id the new point keeps on that object, from 1 to 65534. <x> and <y> are
+    where a new point for a connector to tie itself to goes on that object, in the terms of
+    setobjectgluepoint. The object gets the point, held as a share of its size and with no way
+    out named, in one step that can be undone. The render geometry lists the points of an object
+    in the order of their glue ids. An object that holds no such points, as a connector does not,
+    gets none, and neither does an object that has a point of that glue id already.
+
+deleteobjectgluepoint id=<id> glue=<glue>
+
+    <id> and <glue> name one of the points of a drawing object as for setobjectgluepoint. Takes
+    that point away in one step that can be undone. A point the shape makes from its own geometry
+    stays.
+
+setobjectgluepointwayout id=<id> glue=<glue> way=<way>
+
+    <id> and <glue> name one of the points of a drawing object as for setobjectgluepoint. <way> is
+    the way a connector leaves the object at that point: left, right, top or bottom for one side,
+    horizontal or vertical for the two sides that face each other across or down the object, or
+    smart for whichever way suits the connector. These are the names the render geometry reports
+    a way out by. Sets it in one step that can be undone. A point the shape makes from its own
+    geometry keeps its way.
+
+setobjectgluepointanchor id=<id> glue=<glue> anchor=<anchor>
+
+    <id> and <glue> name one of the points of a drawing object as for setobjectgluepoint. <anchor>
+    is none for a point that keeps its share of the size of the object. It is one of top-left,
+    top, top-right, left, center, right, bottom-left, bottom and bottom-right for a point that
+    keeps its distance from that corner, the middle of that side, or the middle of the object
+    when the object changes size. These are the values of the ODF draw:align attribute. The point
+    stays where it is on the page. Sets it in one step that can be undone. A point the shape makes
+    from its own geometry stays as it is.
+
+setobjectpoints id=<id> changes=<changes> [as=<step>] [sequence=<sequence>]
+
+    <id> is the unique id of a drawing object, the one the render geometry of a page names it by.
+    <changes> names the points and weights of that object's path which moved, were added or were
+    removed. It is a list separated by semicolons, and the items apply in the order they come. A
+    move is six numbers separated by commas:
+
+        <polygon>,<point>,<part>,<x>,<y>,<continuity>
+
+    <polygon> counts the polygons of the path from zero and <point> counts the points of that
+    polygon from zero, in the order the render geometry lists them. <part> is 0 for the point
+    itself, 1 for the weight that bends the curve coming into it and 2 for the weight of the
+    curve going out of it. <x> and <y> are where that point or weight went, in twips.
+    <continuity> says how the curve is to run through that point: 0 for a corner, 1 for a point
+    it runs smoothly through, 2 for one it runs symmetrically through.
+
+    An addition is a plus sign and four numbers separated by commas:
+
+        +<polygon>,<point>,<x>,<y>
+
+    It adds a point with no weights at <x> and <y>, in twips, that takes the index <point> in
+    the polygon. <point> can be one past the last point of the polygon. The points after it count
+    one more in the items that follow. A weight of the new point is set by a move after the
+    addition.
+
+    A removal is a minus sign and three numbers separated by commas:
+
+        -<polygon>,<point>,<part>
+
+    With <part> 0 it removes that point with its weights, and the points after it count one less
+    in the items that follow. With <part> 1 or 2 it removes the weight of that point, 1 for the
+    one coming in and 2 for the one going out. The edge on that side is then bent only by the
+    weight at its other end, and it is a straight line when that end has no weight either.
+
+    A polygon that points were removed from keeps two points at least, and it goes when no point
+    of it is left. The path keeps one polygon at least, so deleting the last points of a path is
+    deleting its object.
+
+    <step> names the step in the undo list: "move", the default, "add", "delete", "continuity",
+    "curve", "line" or "simplify". An addition belongs to the step "add", a removal of a point to
+    the steps "delete" and "simplify", and a removal of a weight to any step but "move" and
+    "delete". The step "delete" has nothing but removals of points, and the step "simplify" has
+    nothing but removals. A message with any other step, or with an item that does not belong to
+    its step, changes nothing.
+
+    Changes those points and leaves every other point of the path untouched, in one step that can
+    be undone. Moving one weight of a point that is run through smoothly or symmetrically carries
+    the other weight of that point along, and the continuity that is named is then set exactly,
+    so a point whose numbers had drifted a little off comes out lying on the line. A move or a
+    removal of a weight that is not written as above, or that names a point the path does not
+    have, is left out. An addition the path has no place for, or a point to remove that the path
+    does not have, changes nothing at all, because the items after it would name other points.
+    So does a message that leaves a polygon with one point or the path with no polygon.
+
+splitobjectpath id=<id> polygon=<polygon> point=<point> [newid=<newid>]
+
+    <id> is a drawing object, as for setobjectpoints. <polygon> and <point> are the index of a
+    polygon of its path and of a point in that polygon, as for setobjectpoints. Splits the open
+    path into two objects that meet at the point, as one undo step, so the point cannot be one
+    of its ends. Only a path of one polygon with three points or more can be split. The second
+    object holds the part after the point and takes the id <newid>, which is one of the ids
+    reserved for this view. Without <newid> it takes an id of its own. A <newid> that another
+    object on the page has changes nothing.
+
+setobjectpathclosed id=<id> closed=<closed> [at=<at>]
+
+    <id> is a drawing object, as for setobjectpoints. <closed> is 'true' or 'false'. Closes the
+    path by adding an edge from its last point to its first, or opens it by removing that edge,
+    as one undo step. A path can be closed only when one of its polygons has at least three
+    points. With <at>, which is "<polygon>,<point>" as for setobjectpoints, a closed path of one
+    polygon with three points or more is opened at that point instead, and the point becomes
+    both of its ends, so no edge is lost. <at> goes only with 'false'.
+
+reportmousepointer wanted=<wanted>
+
+    <wanted> is 'true' or 'false'. Says whether this view wants to be told the mouse pointer the
+    document asks for. A client that works out the pointer from the geometry it holds says 'false'.
+    The choice belongs to the view in the kit, so a reconnect that makes a new view is sent the
+    pointer again until that view says 'false'.
+
+setlocalcellcursor enabled=<enabled>
+
+    <enabled> must be either 'true' or 'false'. Specifies whether this view
+    moves the cell cursor and selects cells locally on the client, reporting
+    each move with setcellcursor to the kit.
+
+    The kit stores this setting in the view. A new view starts with 'false'.
+    If a reconnect creates a new view, the client must send this message
+    again.
+
+useractive
+
+    Sent when the user regains focus or clicks within the active area to
+    disable the inactive state.
+    Will send invalidation and update notifications to force refreshing the screen.
+
+    See 'userinactive'.
+
+userinactive
+
+    Sent when the user has switched tabs or away from the Browser altogether.
+    It should throttle updates until the user is active again.
+
+    See 'useractive'.
+
+viewparked value=<0|1>
+
+    Sent by coolwsd for its own view, never by a client. value=1 says that the
+    browser's connection was lost and the session is kept for the browser to
+    reconnect to. value=0 says that the browser is back. Every view then
+    receives a fresh 'viewinfo:' with the 'parked' field of this view changed.
+    On value=0 this view also receives its 'canonicalidchange:' again, since the
+    browser rebuilt its tile layer and fetches no tiles until it has the id.
+
+firsttilesent
+
+    Sent by coolwsd for its own view, never by a client, right after the first
+    tile went to this view's browser, whether that tile came from the tile cache
+    or was rendered. The view's online notebookbar is built in the kit after it,
+    so the notebookbar JSON follows the first tile.
+
+closedocument
+
+    This gives document owners the ability to terminate all sessions currently
+    having that document opened. This functionality is enabled only in case WOPI
+    host mentions 'EnableOwnerTermination' flag in its CheckFileInfo response
+
+versionrestore <action>
+
+    Version restore related messages.
+
+    <action> can take the following values:
+    - prerestore: The storage is about to restore the document to an earlier
+    revision.
+
+requestcollabediting
+
+    Asks the users who edit a local copy of the document in CODA or COWASM to save it and edit
+    together, as a {"type":"switch_to_collab"} from this view's user on /cool/collab.  Ignored from
+    a view that cannot edit.
+
+asksignaturestatus
+
+    Requests a signing status of the document.
+
+rendershapeselection mimetype=<mimeType>
+
+    Request rendering of selected shapes into an SVG format.
+    By now only SVG mimetype is handled (image/svg+xml)
+
+removesession <viewid>
+
+    Requests the removal of a given view from the document. Lower
+    privilege views cannot remove higher ones, eg. a readonly view
+    can't remove an editor.
+
+traceeventrecording <start/stop>
+
+    Starts or stops comphelper::TraceEvent recording.
+
+sallogoverride <string>
+
+    Overrides the SAL_LOG value, or stops overriding if no parameter
+    or parameter is "default".
+
+loggingleveloverride <default|max|verbose|terse|none|fatal|critical|error|warning|notice|information|debug|trace>
+
+    Override the Online logging level for the thread(s) and Kit
+    processes handling this particular client.
+
+    The value is either one of the log level names, or the special
+    value "default" (meaning whatever is the log level specified in
+    the "logging.level" configuration setting), "verbose", or "terse")
+    (meaning the most or least verbose level allowed, the
+    "logging.most_verbose_level_settable_from_client" or
+    "logging.least_verbose_level_settable_from_client" configuration
+    setting).
+
+paintwindow <id> rectangle=<x>,<y>,<width>,<height> dpiscale=<scale>
+
+    Requests painting the area of a window.
+
+    <id> is the window's int ID.
+
+    <x>,<y>,<width>,<height> is the area of the dialog to be rendered.
+
+    <scale> is a scaling factor, e.g. 1 for non-HiDPI.
+
+clientzoom tilepixelwidth=<width> tilepixelheight=<height> tiletwipwidth=<twipWidth> tiletwipheight=<twipHeight> dpiscale=<scale> zoom=<zoomLevel>
+
+    Requests an update of the client zoom level and tile size.
+
+    <width> and <height> define the tile dimensions in pixels.
+
+    <twipWidth> and <twipHeight> define the tile dimensions in twips.
+
+    <scale> is the scaling factor, e.g., 1 for non-HiDPI displays.
+
+    <zoomLevel> represents the zoom factor applied to the client view.
+
+    This command ensures that the rendered tiles match the correct zoom level and DPI scaling.
+
+commandvalues command=<UNOCommand>[?param1=value1&param2=value2...]
+
+    Sends a UNO command from the client to the server.
+        - <UNOCommand> is the command to be executed (e.g., .uno:ViewAnnotations).
+        - Optional query parameters can be appended to specify additional command details.
+
+    .uno:FormulaDepChain (Calc only)
+        Requests the formula dependency chain for the currently selected cell.
+        Returns a JSON object with:
+        - hasError: boolean indicating if the cell has a formula error
+        - reason: if no error, one of "not_formula" or "no_error"
+        - cell: object with address, sheet, formula, error, errorCode
+        - dependencies: array of dependency objects (recursive), each with:
+          - address, sheet, type (formula/value/string/empty/range/circular)
+          - For formulas: formula text, optional error/value, nested dependencies
+          - For values/strings: the cell value
+        Maximum recursion depth: 10 levels. Maximum cells: 50.
+
+    .uno:VectorPrimitives?partid=<part id>[&mode=<mode>][&since=<version>&epoch=<epoch>]
+        Requests the vector primitives of a part: a slide of a presentation or
+        a drawing, or a page of a text document. A text document names its
+        pages by the ids in the pageids array of the status, in the order of
+        pagerectangles, and its primitives of each entry are relative to the
+        top left of the entry's box, which the answer says as
+        "coordinates": "entry". An entry of a delta without primitives only
+        moved, and the client keeps the primitives it holds for it. A
+        session that is served the part holds it from then on and is pushed
+        its deltas. When the page is gone, or the id names no part, the
+        answer, or a push, is the header alone, without "version" and
+        "objects". The client drops the page, and the session does not hold
+        it.
+        The command is known by its whole name, the text before the '?'.
+        The part id is given once and holds only ASCII letters, digits,
+        braces and hyphens. Any other request with this name is answered
+        with "error: cmd=commandvalues kind=syntax".
+
+    .uno:VectorForgetPart?partid=<part id>
+        The client dropped the part from its cache, so the session is pushed
+        no more deltas for it. Once no session holds the part, the document
+        stops tracking its changes. Nothing is answered. The part id follows
+        the rules of .uno:VectorPrimitives. A session that sends
+        .uno:DrawFromTiles forgets every part it held in the same way.
+
+    .uno:VectorRenderingGraphics?checksum=<checksum>
+        Requests the image that vector primitives name by <checksum>. The
+        answer is a binary frame:
+            vectorrenderinggraphics: {"type":"vectorrenderinggraphics",
+                                      "checksum":<checksum>,"mime":"<type>"}
+            <the bytes of the image file>
+        where <type> is image/png, image/jpeg, image/svg+xml, image/gif or
+        image/webp. The JSON fills the first line, and the image file
+        follows the newline. When there is no image, the JSON has
+        "error":"notfound" or "error":"conversionfailed" instead of "mime",
+        and nothing follows the newline.
+
+    .uno:VectorRenderingFont?id=<fontId>
+        Requests the font file that text portions name by <fontId>, the
+        hash of the file in hexadecimal. The answer is a binary frame:
+            zstdvectorrenderingfont: {"type":"vectorrenderingfont",
+                                      "fontId":"<fontId>"}
+            <the bytes of the font file, compressed with zstd>
+        The JSON fills the first line, and the compressed font file follows
+        the newline. When the font is not known, nothing follows the
+        newline.
+
+completefunction name=<FunctionName>
+
+    Requests the execution of a spreadsheet function in MobileWizard.Clients can request to complete a function name partially typed in the formula input box.
+
+    <FunctionName> is the name of the function to be applied, such as SUM, MIN, AVG, MAX, etc.
+
+    This command allows the client to request calculation functions dynamically.
+
+dialogevent <windowId> { "id": "<objectId>", "cmd": "<eventType>", "data": "<data>", "type": "<objectType>" }
+
+    Sends an event message related to a dialog object within JSDialog.
+
+    - <windowId> is the identifier of the dialog window (e.g., the JSDialog ID).
+
+    - <objectId> is the ID of the object that triggered the event, such as "POPOVER", "numberformat", "masterslidebutton", etc.
+
+    - <eventType> represents the type of event that occurred, such as "selected", "Activate", "click", "close", "response", "keypress", "render", etc.
+
+    - <data> contains any object data entered by the user, which will dictate the action performed.
+
+    - <objectType> specifies the type of object, such as "combobox", "iconpreview", "toolbox", etc.
+
+Example:
+    1.dialogevent 45 { "id": "linestylevalueset", "cmd": "click", "data": "0.19801980198019803;0.19130434782608696", "type": "drawingarea" }
+    2.dialogevent 21 {"id":"fontnamecombobox", "cmd": "render_entry", "data": "16;100;100", "type": "combobox"}
+    3.dialogevent 10 { "id": "-1" }
+
+exportas url=<url>
+
+    This command allows for the seamless export of documents within the WOPI protocol framework.
+
+    Requests the export of a file, directing the server to handle it through a WOPI (Web Application Open Platform Interface) URL.
+
+    - <url> is the URL that specifies the location of the file to be exported. This URL is passed using the wopi protocol, encoded via encodeURIComponent to ensure the proper formatting for transfer.
+
+formfieldevent { "type": "<objectType>", "cmd": "<eventType>", "data": "<data>" }
+
+    This command helps communicate form field interactions and pass relevant data back to the server or application for further processing.
+    This can be used to handle user actions like selecting a dropdown option or similar events
+
+    <type> Specifies the type of form field, such as "drop-down" etc
+
+    <cmd> Represents the event that occurred on the form field, such as "selected" etc
+
+    <data> Contains any relevant data tied to the event. This can include an index, value, or other information depending on the event type.
+
+getslide hash=<slideHash> part=<slidePart> width=<canvasWidth> height=<canvasHeight> renderBackground=<backgroundRenderFlag> renderMasterPage=<masterPageRenderFlag> devicePixelRatio=<devicePixelRatio>
+
+    This command is used to request and render a slide with the appropriate properties for a specific device display and rendering conditions.
+
+    Requests a specific slide from the server, providing necessary parameters to ensure proper rendering based on the client's display settings.
+
+    <hash>: The hash value identifying the specific slide to be requested.
+
+    <part>: The part identifier of the slide: the page's GUID in braced form.
+
+    <width>: The width of the canvas in which the slide will be rendered.
+
+    <height>: The height of the canvas in which the slide will be rendered.
+
+    <renderBackground>: A flag indicating whether the slide background should be rendered. 0 for not rendered, 1 for rendered.
+
+    <renderMasterPage>: A flag indicating whether the master page of the slide should be rendered. 0 for not rendered, 1 for rendered.
+
+    <devicePixelRatio>: The device pixel ratio, typically window.devicePixelRatio, which adjusts the rendering quality for HiDPI displays.
+
+resetaccesstoken <token=<accessToken>> [<expiryEpoch>]
+
+    This command ensures that the client uses the updated access token for further requests.
+    Resets the access token for authentication or session management.
+
+    - <token>: The new access token that replaces the previous one.
+    - <expiryEpoch>: The time from Unix/Javascript epoch when the access token will expire. Optional. 0 means unknown/missing.
+
+signin <query>
+
+    The answer of the sign-in that "signin:" asked for.
+
+    - <query>: the query string that the sign-in window came back with.
+
+    Reply: "signedin:", or "signin: <address> retry" when the sign-in did not succeed.
+
+renamefile <filename=<newFilename>>
+
+    Requests a file rename operation.
+
+    - `<filename>`: The new name for the file, URL-encoded to handle special characters.
+
+    This command updates the file name on the server, ensuring proper encoding for special characters in the filename.
+
+a11ystate <enableA11y>
+
+    The a11ystate protocol is used to enable or disable accessibility (A11y) support in the UI.
+
+geta11yfocusedparagraph
+
+    Requests the paragraph that has the accessibility focus. The answer is
+    an a11yfocusedparagraph message.
+
+geta11ycaretposition
+
+    Requests the caret position in the paragraph that has the
+    accessibility focus. The answer is an a11ycaretposition message.
+
+seta11ycaretincell row=<row> col=<column> end=<0|1>
+
+    Puts the caret at the start of the cell at row and col, as in the
+    table member of the paragraph object last sent, or at its end when end
+    is 1. A cell not listed in that member is ignored. A request without
+    row, col and end is answered error: cmd=seta11ycaretincell kind=syntax.
+
+notasync:
+
+    Warns when a non-asynchronous (blocking) dialog is used.
+
+    This message is triggered to notify that a dialog operation is not running asynchronously, which may affect performance or user experience.
+
+getpresentationinfo
+
+    This adds support for getting the presentation info from core.
+
+    This change uses the new GetPresentationInfo() funciton that was added to the LOKit API.
+
+getslidesections
+
+    Returns the slide sections for an Impress presentation as a JSON array.
+    Response: slidesections: [{name, id, startIndex, slideCount}, ...]
+
+getslidecontenthashes
+
+    Returns the content hash of every slide of an Impress presentation, in
+    slide order.
+    Response: slidecontenthashes: {"slides":[{"guid":"<id>","hash":"<hash>",
+                                              "section":"<section id>"},...]}
+    <id> is the identifier of the slide and <hash> is 64 hexadecimal digits,
+    of which the last 32 change only with the master page of the slide.
+    <section id> is the identifier of the section that holds the slide, empty
+    for a slide outside any section, and left out when the section has no
+    identifier.
+    Two slides of the same content have the same hash. The hash covers the
+    shapes, the text, the notes, the transition and the animations of the
+    slide, its master page and the styles they name, and leaves out the name,
+    the position and the identifier of the slide. A hash describes its slide
+    as the document was last saved, so an edit shows in it only after a save.
+    A document that cannot report hashes lists no slide.
+
+createvectorthumbnail part=<part> [dpi=<dpi>] [id=<id>]
+
+    Writes the thumbnail of the slide or page at index <part> of a
+    presentation or a drawing as vector primitives. The thumbnail is kept
+    apart from the document, so it carries everything it draws: the master
+    inline in the page entry, every image it shows, scaled down to <dpi>
+    pixels to the inch of the size it is drawn at, and every font its text
+    uses, cut down to the characters that text draws. <dpi> is 200 when it
+    is not given, and is clamped to 10 to 600. A small preview asks for
+    less, around 40 to 60. <id> is any token the client chooses, and the
+    reply names it back, so a client with several requests out knows which
+    one a reply answers. The reply is a binary frame
+        zstdvectorthumbnail: part=<part> [id=<id>]\n<zstd-compressed JSON>
+    or, when compression fails, a text frame
+        vectorthumbnail: part=<part> [id=<id>] <JSON>
+    The JSON holds "type" ("vectorthumbnail"), "part", "dpi", "mode", "partId",
+    "objects" as in a vector primitives answer, "graphics" with one entry per
+    image ("checksum", "data" as a data URL), and "fonts" with one entry per
+    font ("fontId", "ranges" as the first and the last code point of each run
+    of characters the font holds, "data" in base64). A cut-down font has an id
+    of its own, the hash of its bytes, and the text names it by that id.
+
+    The thumbnail takes the content of the document into a file of its own,
+    so a host that allows no export, or that has what leaves the document
+    watermarked, is answered
+        error: cmd=createvectorthumbnail kind=noexport
+    Other errors are
+        error: cmd=createvectorthumbnail kind=syntax
+        error: cmd=createvectorthumbnail kind=<unsupported|nopage> part=<part> [id=<id>]
+    where unsupported means a document that is neither a presentation nor a
+    drawing, and nopage a part the document does not hold.
+
+removetextcontext id=<windowId> before=<before_position> after=<after_position> [sequence=<sequence>]
+
+    This protocol is used to remove text context from a specified location in a document. It allows the deletion of multiple characters within a range by specifying the positions before and after the deletion.
+
+    - id=<windowId> : Specifies the ID of the window where the text removal operation is occurring.
+    - before=<before_position> : The position before the deletion starts.
+    - after=<after_position> : The position after the deletion ends.
+    - sequence=<sequence> : Optional input sequence number, see the key message.
+
+textcursor object=<objectId> paragraph=<paragraph> index=<index> [anchorparagraph=<paragraph> anchorindex=<index>] [sequence=<sequence>]
+
+    Puts the caret of the running text edit at a character offset of a
+    paragraph. With an anchor, the text from the anchor to the caret is
+    selected, otherwise no text is selected.
+
+    - object=<objectId> : The unique id of the drawing object being edited,
+      as the invalidatecursor payload reports it in its object field. When
+      another object or none is being edited, the caret stays where it is.
+      In a text document it is the id of a text frame, as the vector
+      primitives of its page name it, and the caret goes to that frame
+      whatever text the caret was in. The paragraph is then 0, and the
+      offsets are in the text of the frame's paragraph. A drawing object
+      being edited there is named by the id of its entry, as the
+      invalidatecursor payload reports it.
+    - paragraph=<paragraph> : The paragraph, counted from 0.
+    - index=<index> : The offset in UTF-16 units from the start of the
+      paragraph. An offset past the end puts the caret at the end.
+    - anchorparagraph=<paragraph> anchorindex=<index> : The other end of
+      the selection, in the same terms as the caret.
+    - sequence=<sequence> : Optional input sequence number, see the key message.
+
+    When the caret cannot be put there, for example because the object is
+    not there any more, the view sends invalidatecursor with the caret where
+    it is, also when that is the caret it sent last.
+
+    The caret is placed with this message only. A "uno .uno:SetTextCursor"
+    message is answered with "error: cmd=uno kind=syntax".
+
+setcellcursor part=<part> col=<col> row=<row> [anchorcol=<col> anchorrow=<row>] [sequence=<sequence>]
+
+    Moves the cell cursor of a spreadsheet view. With an anchor, the cells
+    from the anchor to col and row are selected and the cursor stays on
+    the anchor; an anchor equal to col and row selects that one cell.
+    Without an anchor, no cells are selected. The view does not scroll.
+
+    - part=<part> : The sheet, counted from 0. A sheet other than the
+      current one of the view is ignored.
+    - col=<col> row=<row> : The cell, counted from 0.
+    - anchorcol=<col> anchorrow=<row> : The other end of the selection.
+    - sequence=<sequence> : Optional input sequence number, see the key message.
+
+    Unlike most input messages, setcellcursor gets a reply: after each one,
+    the kit sends the client the cursor and the selection that the view
+    has applied. It's possible that the final cursor and selection applied to
+    the view differ from what the client has sent, in which case the client
+    can update its own cursor and selection:
+    commandvalues: inputSequence=<sequence> {"commandName":".uno:CellCursorState","commandValues":{"part":0,"cursor":{"cell":[0,1],"visible":true},"selection":[[0,1,2,4]]}}
+    cursor.cell is [col, row] and each selection range [startCol,
+    startRow, endCol, endRow], counted from 0. cursor.visible is false
+    when the view hides its cell cursor.
+
+browsersetting action=update [upload=false] json=<JSON>
+
+    Changes the user's browser settings. The server keeps a copy of the
+    browsersetting.json file for each session of the user; the changes are
+    applied to every copy.
+
+    - json=<JSON> : An object of the changed settings, with flat dotted keys
+      ("text.ShowAnnotations": "false"). Every value is text, the way the
+      settings file holds it: a toggle is "true" or "false", the zoom index
+      is its digits ("13").
+    - upload=false : The file already holds these settings, so the server
+      does not write it out again. Without this token, the server writes
+      the file out with the changes.
+
+contentcontrolevent <JSON>
+    *Properties:
+    type - date,drop-down
+    selected:
+        - for drop-down: zero based index of item that is selected
+        - for date: date which is selected by date picker
+
+server -> client
+================
+
+filepicker: <JSON>
+
+    The engine needs the user to pick a file, for example an image for a
+    dialog. The client shows its file picker, uploads the chosen file using
+    the insertfile POST and answers with 'filepickerresult'.
+    *Properties:
+    id - the request id to send back in 'filepickerresult'
+    title - the purpose of the pick, translated
+    filters - an array of strings. Each is the wildcards of one file type,
+              separated by semicolons ("*.png;*.jpg"). An empty array means
+              any file.
+
+linkpicker: <JSON>
+
+    The engine needs the user to pick a file in the storage of the document,
+    to link to it, the chapter of a master document for example. The client
+    posts UI_PickLinkedFile to the integration, with the Title and Filters of
+    the pick in its Values. The integration lets the user pick a file and
+    answers with Action_PickLinkedFile, whose Values carry the RelativePath of
+    the file relative to the document, or no RelativePath when the user
+    cancelled. The client
+    sends that path back with 'linkpickerresult'. Properties as for
+    'filepicker:'.
+
+coolserver <coolwsd version> <coolwsd git hash> <major.minor[-patch]>
+
+    Upon connection, the server must announce the version number it supports.
+    Major: an integer that must always match between client and server,
+           otherwise there are no guarantees of any sensible
+           compatibility. This is bumped when API changes.
+    Minor: an integer is more flexible and is at the discretion of either party.
+           Security fixes that do not alter the API would bump the minor version number.
+    Patch: an optional string that is informational.
+
+lokitversion <JSON string>
+
+    JSON string contains version information in format:
+    {ProductName: <>, ProductVersion: <>, ProductExtension: <>, BuildId: <>}
+
+    Eg: {"ProductName": "Collabora Office",
+         "ProductVersion": "26.04",
+         "ProductExtension": ".0.0.alpha0",
+         "BuildId": "<full 40 char git hash>"}
+
+osinfo: <string>
+
+    string that contains OS name and version.
+
+clipboardkey: <token>
+
+    Send access token for web clipboard use, may arrive periodically
+    Current and previous hash remain valid for that period, always use
+    the latest.
+
+reconnecttoken: <token>
+
+    Sent after the load, again every few minutes, and again after the
+    client reconnected. <token> is 64 hex digits. The current and
+    the previous token are both accepted, so keep only the latest. A
+    connection whose URL has the parameter ReconnectToken=<token> takes over
+    the view that the token belongs to, with its view id, cursor and undo
+    stack, instead of loading a new view. When the connection ends, the
+    server keeps the view for a while for the client to come back. A close
+    frame with status 4000 says that the client left on purpose, so the
+    server removes the view at once.
+
+linktoken: <token>
+
+    A one-time token that authorizes this view to register a remote link
+    over POST /cool/links. Sent when the view joins a document with
+    remote_links enabled, and again with a fresh token after each accepted
+    request, so a token is never accepted twice. Keep only the latest. The
+    Link object of the POST names in PersistentLink the reference the
+    document's pages store for the file, which is the one name a view knows
+    the registered link by.
+
+localeditors: <json>
+
+    The names of the users who edit a local copy of the document in CODA or COWASM (as a JSON array
+    of strings, empty when there are none, and including for a grace period those whose connection
+    closed without a "bye"), sent to a view that can edit when it joins and again whenever they may
+    have changed, if the server has client_document_loading enabled.
+
+contextmenu: <json description of the context menu>
+
+    When the user right-clicks in the document, the content of the context
+    menu is sent back via this callback.
+
+    The structure of the context menu is a JSON, and looks like:
+
+        {
+            "menu": [
+                { "text": "label text1", "type": "command", "command": ".uno:Something1", "enabled": "true" },
+                { "text": "label text2", "type": "command", "command": ".uno:Something2", "enabled": "false" },
+                { "type": "separator" },
+                { "text": "label text2", "type": "menu", "menu": [ { ... }, { ... }, ... ] },
+                ...
+            ]
+        }
+
+downloadas: jail=<jail directory> dir=<a tmp dir> name=<name> port=<port> filename=<filename>
+
+    The client should then request http://server:port/jail/dir/name in order to download
+    the document
+
+remotelinks: <json>
+
+    The remote links the server tracks for this document, from POST
+    /cool/links and the storage's answers over <WOPISrc>/linkaccess
+    (WOPISrc, BaseFileName, LastModifiedTime and PersistentLink per
+    entry), and from the sources the document's own slide
+    links name and the sources it keeps on its own. A remotelinkremove
+    takes one off the list, for every view,
+    and the fresh list goes out to all of them. Built for the receiving
+    view: the source list is the same for every view, but the state is
+    that view's own, and the name the storage gives a source and its
+    last-modified time are
+    given only to a view that holds a token for it. Sent to a view when it
+    joins and again when the shared list or that view's own access or
+    subscription state changes. Access tokens and the addresses of the
+    remote documents are never included: a view knows a remote link by its
+    persistent link alone. The JSON carries a documents array of entries:
+
+        { "name": "<the BaseFileName the integrator gave the document, or the
+                    file name at the end of its WOPISrc, for a view that holds
+                    a token for it; for any other view the name the open
+                    document records for the source, or else the persistent
+                    link>",
+          "lastModifiedTime": "<time for a view that holds a token, else empty>",
+          "state": "noaccess|available|subscribed|connected|disconnected|failed|missing|idle",
+          "error": "<why the subscription is failed or missing, or empty>",
+          "persistentLink": "<the reference the document's pages store for the source>",
+          "access": "pending|resolved|notfound|denied|failed, or empty" }
+
+    'noaccess' means the view holds no token for the source. 'available'
+    means the view holds a token but has no live subscription. The other
+    values follow the connection events of the view's subscription, which
+    the remotedocevent message in the parent -> child section lists. A
+    subscription the server refused stays listed as 'failed', so the view
+    asks for the source again only on purpose.
+
+    'idle' means the remote document was unloaded because nobody used it
+    for its idle timeout, which ended the view's link to it. The
+    subscription stays listed and holds no connection, and the server does
+    not dial the link again on its own. A new remotedocsubscribe dials the
+    link again and asks for the preview index again, and a
+    remotedocunsubscribe drops the subscription, so the source is
+    'available' again.
+
+    'error' is the kind the server or the remote document gave a 'failed'
+    or 'missing' subscription, and it is empty for every other state and
+    when no kind was given. Among the kinds are 'cycledetected' for a
+    subscription that would link the documents in a circle, 'chaindepth'
+    for one that would chain more documents than the server allows,
+    'limitreached' for one over the number of remote documents or links
+    the server allows, and 'disconnected' for a live link that was lost
+    for good.
+    'missing' means the source cannot be read: either it could not be read
+    from storage, or it is a document the open one names, as the source of
+    its slides or as a source it keeps on its own, that no remote link
+    stands for. Such an entry carries the name the open document records
+    for the source, or else the persistent link, so it says which document
+    is meant while nothing can reach it. A source this view holds no token
+    for is named the same way.
+
+    'access' is what asking this view's storage for the persistent link came
+    to, and it is empty for a source this view never asked for, which is
+    every source on a storage that does not answer link access requests.
+    'pending' means a question is in flight, 'notfound' that the storage
+    knows no document for the link, 'denied' that this view's user may not
+    reach it, and 'failed' any other answer or none. A source that is
+    'resolved' is the remote link the storage named. See remotelinkresolve
+    for asking again.
+
+    The list also carries a files array, the files the sections of a text
+    document link to, the chapters of a master document for example, for a
+    view that may change the document, whose storage says SupportsLinkAccess,
+    once the document links to any file:
+
+        { "id": "<path of the file relative to the document, as in
+                  linkedfiles:>",
+          "state": "available|moved|missing|noaccess|failed|notchecked",
+          "sourceModifiedTime": "<when the file was last modified as the
+                                  document read it>",
+          "lastModifiedTime": "<when it was last modified as the storage said>",
+          "persistentLink": "<the storage's reference for the file, or the one the
+                             document kept>",
+          "newPath": "<where a moved file is now, relative to the document>" }
+
+    The files and what the document keeps of each are the same for every
+    view; what the storage said of a file is the view's own, as each view
+    asks the storage with its own access, after the check at load,
+    linkedfile check, when files are fetched or read anew, and after a
+    relink. When a view reads a file anew or relinks one, every view is
+    sent the list again. 'available' means the storage gives the file,
+    'moved' that it found it by its reference at newPath (see linkedfile
+    relink), 'missing' that it knows nothing of it, 'noaccess' that the user
+    may not read it, 'failed' that there was no answer or no copy came, and
+    'notchecked' that the view did not ask. Either time is empty when not
+    known, also when the document read the file anew since the view heard
+    the storage's time; a file is outdated when both are known and differ.
+    A client that knows no files array ignores it.
+
+remotedoccommandresult: source=<encoded persistent link>\n<inner server frame>
+
+    A reply from a remote document to a remotedoccommand. The header line
+    names the remote by the persistent link its remote link is bound to;
+    everything after the first newline is
+    the frame the remote node sent, verbatim, text or binary (for example
+    slidesections:, status:, tile:, sendthumbnail:). The frame is delivered
+    only to the view that issued commands to that remote, so several remote
+    documents can be driven in parallel and told apart by the persistent
+    link.
+
+error: cmd=<command> kind=<kind> [code=<error_code>] [params=1,2,3,...,N]
+<freeErrorText>
+
+    <command> is the command part of the corresponding client->server
+    message that caused the error.
+
+    <command> can also take following values:
+    'internal': for errors generated without directly corresponding to a client
+    message.
+    'storage': for errors pertaining to storage (filesysytem, wopi etc.)
+
+    <kind> is some single-word classification
+
+    <code> (when provided) further specifies the error as forwarded from
+    Collabora Office
+
+close: <reason>
+
+    Ask a client to close the websocket connection with <reason>.
+    Exactly similar fields are also available in WebSocket protocol's
+    CLOSE frame, but some browser implementation (google-chrome) doesn't seem to
+    handle that well. This is a temporary application-level close websocket
+    to circumvent the same.
+
+    <reason> can have following values:
+    * ownertermination - If the session close is due to 'Document owner'
+    terminating the session.
+    (Document owner is the one who has the file ownership and hence have the
+    ability to kill all other sessions if EnableOwnerTermination flag in WOPI
+    CheckFileInfo is 'true' (assumed to be 'false' by default).
+
+    * shuttingdown - Sent when the server is going down in a graceful fashion.
+    The server doesn't disconnect from clients yet, but starts
+    saving document and tearing down internals.
+
+    * recycling - The last message sent from the server when it is gracefully
+    shutting down to let clients know they can try connecting
+    after a short interval.
+
+    * documentconflict - All sessions of this document are going down
+    because file was changed in storage and we want to load the new document
+    from the storage.
+
+    * versionrestore payload - Version restore message is also sent as part of
+      the close frame. See `versionrestore:` message for details.
+
+getchildid: id=<id>
+
+    Returns the child id
+
+clipboardhascontents: <hasContents>
+
+    The reply to clipboardhascontents. <hasContents> is true when a paste into the
+    document has anything to paste, else false.
+
+invalidatetiles: part=<partId> x=<x> y=<y> width=<width> height=<height> wid=<wid>
+
+    Tells the client to invalidate any cached tiles for the document
+    area specified (in twips), at any zoom level. For a presentation
+    or drawing document the part is the page's GUID, matching the part
+    the tiles carry; every other parameter is a number.
+
+invalidatetiles: EMPTY, <partId>, <mode>, wid=<wid>
+
+    Tells the client to invalidate all cached tiles.
+
+loaded: viewid=<viewId> views=<number of active views> isfirst=<true|false>
+
+    Sent after a view has been loaded successfully.
+    Best to rely on this to detect loading events (rather than status:).
+
+    <viewId> the unique ID of this view (meaningful only in LOKit).
+    <views> the total number of active views in the document after finishing loading this one.
+    <isfirst> "true" if this is the first view (i.e. the document has just loaded), otherwise "false".
+
+    See also unloaded:.
+
+haspasswordtomodify: true
+
+    Sent while loading a document that has a separate password for
+    modifying, to every view that has not entered that password yet.
+    It arrives before the status: message of that view. The view is
+    read-only until it provides the password with an editwithpassword
+    message.
+
+editwithpassword: success
+
+    Sent to a view whose editwithpassword message carried the correct
+    password, after the document has become editable. The view can
+    switch to edit mode.
+
+pong rendercount=<num>
+
+    sent in reply to a 'ping' message, where <num> is the total number
+    of rendered tiles of the document.
+
+saveas: url=<url> name=<name>
+
+    <url> is a wopi URL of the newly created file, including the access token.
+    <name> is the resulting name (without path) that was created on the wopi
+    host. It can differ from what was requested in case the file already existed.
+
+status: type=<typeName> parts=<numberOfParts> current=<currentPartNumber> width=<width> height=<height> viewid=<viewId> hiddenparts=<part1,part2,...> selectedparts=<part1,part2,...> [partNames]
+
+    <typeName> is 'text, 'spreadsheet', 'presentation', 'drawing' or 'other. Others are numbers.
+    if the document has multiple parts and those have names, part names follow separated by '\n'
+
+statusupdate: type=<typeName> parts=<numberOfParts> current=<currentPartNumber> width=<width> height=<height> viewid=<viewId> hiddenparts=<part1,part2,...> selectedparts=<part1,part2,...> [partNames]
+
+    Same as status: but issued whenever the document parts have updated significantly.
+    status: implies document loading (deprecated, use loaded: instead). statusupdate: is just an update.
+
+    For a presentation or drawing document the selectedpart field of the
+    JSON payload carries the current page's part identifier, the page's
+    GUID, and each entry of the parts array carries its page's
+    identifier as part, in document order.
+
+    For a text document the JSON payload has a pageids array: the id of
+    each page as a string, in the order of pagerectangles. A page keeps its
+    id while it exists, and .uno:VectorPrimitives names a page by it. When
+    the ids change, a vectorpartids: message says so. A document that has
+    no page ids leaves the field out.
+
+    The first status: after a reconnect that gave the client its old view
+    back has "reattached": true. The view still has its cursor, selection,
+    part and dialogs in the kit.
+
+    A master document, a text document that links its chapters, has
+    "masterdocument": true, whatever the name of its file is.
+
+vectorpartids: {"pageids": [<id>, ...], "pagerectangles": [[<x>, <y>, <width>, <height>], ...]}
+
+    The list of the pages of a text document changed: a page was added or
+    removed, or a page took the place of another. Sent to every session of
+    a document that served a page as vector primitives.
+
+    pageids is the id of each page as a string and pagerectangles is the
+    rectangle of each page in twips. Both are in page order, both have one
+    entry for each page, and both have the meaning of the fields of the
+    same name in status:. The two arrays describe the same moment, so the
+    page with the id at an index lies at the rectangle at that index.
+
+    The message carries no document size. When the size changed too, a
+    status: follows as for any other size change. A session that was
+    inactive when the list changed gets a status: instead when it is
+    active again.
+
+styles: {"styleFamily": ["styles in family"], etc. }
+
+statechanged: <key>=<value>
+
+    Notifies client of state changed events of <key>.
+    Eg: 'statechanged: .uno:Undo=enabled'
+
+    The security-label lifecycle event is a special statechanged whose value is a
+    JSON object rather than a scalar, and which coolwsd broadcasts to every session
+    of the document (the classification banner it drives is client-side chrome, not
+    document content). It is emitted when a label is applied, changed or removed:
+
+        statechanged: {"commandName":".uno:SecurityLabel","state":{
+            "action":"applied"|"changed"|"removed",
+            "classification":<new classification, empty on removed>,
+            "marking":<new visual marking, empty on removed>,
+            "oldClassification":<prior classification, empty on applied>,
+            "oldMarking":<prior visual marking, empty on applied>,
+            "label":<new label, {} on removed>,
+            "oldLabel":<prior label, {} on applied>}}
+
+    A label is a JSON object with its classification and its categories, each with its name
+    and values, for example:
+
+        {"classification":"SECRET","categories":[{"tagName":"Releasable To","values":["GBR"]}]}
+
+    The label objects give the whole label to programs, and the flat fields are for the
+    banner and the host message.
+
+    The client updates its banner from "marking" and, for an action-bearing change,
+    posts a Security_Label_Changed message to the host integration (see the SDK
+    postMessage API). The separate on-load 'commandvalues command=.uno:SecurityLabel'
+    seeds the banner without an action and is not broadcast.
+
+    When the file plugin takes the "label" command, a new label from the label dialog
+    is applied only once the plugin allows it. The kit sends the label to its own
+    session first, with the same fields and an id:
+
+        statechanged: {"commandName":".uno:SecurityLabelRequest","state":{
+            ...,"requestId":<id>}}
+
+    coolwsd sends this to no client and saves nothing. It asks the file plugin, and
+    answers each request exactly once in the kit of that session, unless the session
+    closes first:
+
+        uno .uno:SecurityLabelAnswer {"RequestId":{"type":"uint32","value":<id>},
+            "Result":{"type":"string","value":"allowed"|"refused"|"failed"}}
+
+    Only "allowed" applies the label, and the .uno:SecurityLabel change that follows
+    has the same "requestId". coolwsd drops .uno:SecurityLabelAnswer from clients.
+
+    The text edit lock event is a statechanged whose value is a JSON object. It
+    tells this view that it and another view both want to edit the text of one
+    shape:
+
+        statechanged: {"commandName":".uno:TextEditLocked","state":{
+            "viewId":<the other view>,"part":...,"mode":...,"reason":...,
+            "event":<a number that differs in each of these messages>}}
+
+    The reason is one of these:
+    "refused": this view tried to edit the text, but the other view edits it.
+    "takenover": the other view took the text edit from this view.
+    "requested": the other view asks this view to leave the text it edits.
+    "rejected": the other view goes on with the text after this view asked.
+    "returned": the other view gave the text edit back to this view.
+    .uno:RequestTextEdit, .uno:TakeOverTextEdit and .uno:ReturnTextEdit
+    take the "objectId" of the viewlock message as an ObjectId string, and
+    do nothing when that view no longer edits that shape. Only the view that
+    a shape was taken over from gets it back, and only while its user can
+    edit. .uno:RejectTextEditRequest answers only a view that asked for the
+    text that this view edits now.
+    The engine does not check how long a view has not typed. The client
+    decides when to offer a take over. A view that is inactive gets the
+    last "takenover" or "returned" of each other view once it is active
+    again.
+
+viewposition: [editmode=1] [zoompercent=<percent>] [x=<twips> y=<twips> width=<twips> height=<twips>]
+
+    Sent once, after the status that follows the load, when the document kept
+    the position of the view that left it before this one arrived. editmode is
+    present when that view was in editing mode. x and y are the top left corner
+    of the area it had in view, in document twips, followed by its size.
+
+    Only a CODA client sees this. A document keeps the position of a view that
+    goes away while the app keeps the document open but detaches its view, which
+    is what CODA does when it drops excess tab contents, and on reattach sends this.
+
+textselectioncontent:
+<JSON>
+
+    Current selection's content, only for text-only selections of a reasonably limited size.
+    For complex selection and large texts, selectioncontent message is returned.
+    The keys of the JSON are MIME types (text/html, text/plain;charset=utf-8),
+    the values are the content of the selection in that format.
+    For debug/test purposes, in case a single MIME type is requested, that's
+    returned as-is, not inside a JSON.
+
+complexselection:
+
+    Complex selections with embedded objects and large text selections need special export handling.
+    This response signifies that the payload is large and/or complex and needs to be retrieved via the clipboard API.
+
+aichatresult:<json>
+
+    Response from the AI chat assistant. The JSON payload contains:
+    - success: Boolean indicating if the request succeeded
+    - content: The AI response text (on success, for text responses)
+    - imageData: Base64-encoded PNG image data (on success, for image responses)
+    - error: Error message (on failure)
+    - requestId: The request identifier from the original 'aichat' message
+
+executescriptresult: <json>
+
+    Reply to a 'callextension' message.  The JSON payload has the shape
+
+        { "id": <callId> [, "ok": <jsonValue>] [, "err": <error>] [, "legacyUnoApi": true] }
+
+    Exactly one of "ok" or "err" is set, except when the script's result value was something
+    JSON.stringify drops (undefined, a function, a symbol), in which case neither key is present,
+    which the client-side helper surfaces as a Promise resolving to JavaScript undefined.
+
+    "err" is either a plain string (for engine-level failures without structured context, e.g.
+    QuickJS not enabled in this build) or a structured object
+
+        { "message": <string>, "name": <string>, "stack": [<frame>, ...] }
+
+    where each <frame> is
+
+        { "source": <string>, "line": <string>, "column": <string>, "functionName": <string> }
+
+    naming the (1-based) JS coordinates QuickJS attributed to the throw site (i.e. relative to the
+    <startLine>/<source> that were passed on the corresponding 'executescript').
+
+    "legacyUnoApi" is present and true iff the script touched the legacy com.sun.star UNO API, used
+    by the client to flash a one-time deprecation snackbar.
+
+proxycall: <json>
+
+    Notification that a UNO listener proxy installed via an earlier 'callextension' has been invoked
+    from UNO.  The JSON payload has the shape
+
+        { "proxyId": <string>, "callId": <string>, "method": <string>, "args": [...] }
+
+    "callId" is present iff the proxy stub is waiting for a synchronous return value via
+    'proxyreturn' (i.e. the listener method has a non-void return type; for void return types the
+    call is fire-and-forget).
+
+consolemsg <level>
+<message>
+
+    Notification that a script running under a 'callextension' called one of the WHATWG Console API
+    methods jsuno registers on the global `console` object: log, info, warn, error, debug, trace or
+    assert.  <level> is that method name; <message> occupies everything after the first newline and
+    is the stringified-and-space-joined args the script passed.  For "trace" and "assert" the JS
+    stack at the call site is appended to <message> (as extra "    at ..." lines); "warn" and
+    "error" carry the JS stack the same way, so that browser-side rendering of the message names the
+    kit-side call chain and not the client-side postMessage plumbing that delivered it.  "assert"
+    only fires when the assertion failed; the other methods fire on every call.  The client-side
+    helper routes each event to console[<level>] in the browser.
+
+tile: part=<partNumber> width=<width> height=<height> tileposx=<xpos> tileposy=<ypos> tilewidth=<tileWidth> tileheight=<tileHeight> [timestamp=<time>] [wid=<wireId>]
+<binaryPngImage>
+
+    The parameters from the corresponding 'tile' command.
+
+    WireId is a monotonically incrementing, unique reference to a
+    state of the document on the server, and can be included by
+    the client in the next 'tile' message requesting the same tile.
+
+    the tile message has at least one keyframe, followed by any
+    number of concatentated compressed deltas.
+
+delta: part=<partNumber> width=<width> height=<height> tileposx=<xpos> tileposy=<ypos> tilewidth=<tileWidth> tileheight=<tileHeight> [timestamp=<time>] [wid=<wireId>]
+
+    A delta command is like a tile: command but the payload is purely
+    an incremental patch on top of a previous tile.
+
+commandresult: <payload>
+
+    This is used to acknowledge the commands from the client.
+    <payload> is { command: <command name>, success: 'true' }
+
+inputapplied: inputSequence=<sequence>
+
+    The engine has applied every input up to <sequence>, see the key
+    message, and has sent every message that applying them caused.
+    Messages of work that the engine starts later on a timer, such as
+    spelling marks, can still follow. Only a client that holds vector
+    parts gets it.
+
+Each LOK_CALLBACK_FOO_BAR callback except
+LOK_CALLBACK_INVALIDATE_TILES causes a corresponding message to the
+client, consisting of the FOO_BAR part in lowercase, without
+underscore, followed by a colon, space and the callback
+payload. (LOK_CALLBACK_INVALIDATE_TILES causes an invalidatetiles:
+message as documented above.) For instance:
+
+invalidatecursor: <payload>
+
+    The payload contains a rectangle describing the cursor position
+    and the id of the view which triggered the invalidation. JSON payload.
+    When the client numbers its inputs, the payload also carries
+    inputSequence, the newest input applied before the cursor was placed.
+    While a drawing object's text is edited, object is the unique id of
+    the object that holds the caret, as the vector primitives name it.
+    For a shape in a group, it is the group member being edited.
+    In a text document, object is the id of the text frame that holds
+    the caret, as the vector primitives of its page name it, paragraph is
+    0 and index is the offset of the caret in the text of the frame's
+    paragraph, which the text portions of the frame index their text by.
+    A drawing object in a text document is named by the id of its entry
+    in the vector primitives of its page: its unique id plus 4294967296,
+    which lies above every frame id.
+    While text is selected in an edit text, anchorParagraph and
+    anchorIndex give the other end of the selection, in the same terms as
+    the caret's paragraph and index.
+
+    The communication between the parent process (the one keeping open the
+    Websocket connections to the clients) and a child process (handling
+    one document through COKit) uses the same protocol, with
+    the following additions and changes:
+
+unocommandresult: <payload>
+
+Callback that an UNO command has finished.
+See LOK_CALLBACK_UNO_COMMAND_RESULT for details.
+
+invalidateviewcursor:
+
+    Per-view cursor position invalidation. JSON payload.
+
+textviewselection:
+
+    Per-view text selection bounds. JSON payload.
+
+cellviewcursor:
+
+    Per-view cell cursor position. JSON payload.
+
+graphicviewselection:
+
+    Per-view graphic selection. JSON payload.
+
+viewcursorvisible:
+
+    Per-view cursor visible. JSON payload.
+
+viewlock:
+
+    Per-view lock rectangle. JSON payload. In Impress and Draw, a view that
+    edits the text of a shape locks that shape for the other views:
+
+        viewlock: {"viewId":...,"part":...,"mode":...,
+            "rectangle":<the area of the text, in twips, or "EMPTY">,
+            "objectId":"<the unique id of the shape>","existing":true,
+            "changed":true}
+
+    "objectId" is there while the rectangle is not "EMPTY". "existing" is
+    there when the view that gets the message joined while the shape was
+    already locked, so how long the other view has not typed is not known.
+
+    "changed" is there when the user of the view that edits the text changed
+    the text or its formatting. That message goes to the other views and
+    also to the view that edits the text. It is the only viewlock message a
+    view gets with its own viewId. Its rectangle is the area of the text at
+    that time, which may be larger than when the edit started. A move of the
+    text cursor or a change of the selection does not send it. The other
+    viewlock messages do not have "changed".
+
+viewinfo: <payload>
+
+    Message is sent everytime there is any change in view information.
+    <payload> consists of an array of JSON objects. Structure of JSON
+    objects is like : {"id": <viewid>, "username": <Full Name of the user>}
+
+    Each object also carries "parked": "true" or "false" (literal strings).
+    "true" means the view's browser lost its connection and the server is
+    holding the view for that browser to come back to.
+
+    The view through which another document reads this one, to show and
+    copy its slides, carries "remotelink": "true" and no "part". Such a
+    view is always read-only.
+
+redlinetablechanged:
+
+    Signals that the redlines table has been modified.
+    Redlines are used for tracking changes.
+
+openlinkeddocument: <payload>
+
+    Signals that the user chose Edit for a file a master document links to,
+    which the engine does not open itself. <payload> is a JSON object with the
+    URL the document resolves the file to, its path relative to the document,
+    and the name of the section that shows it, for example
+    {"url":"file:///.../chapter1.odt","id":"chapter1.odt","section":"chapter1.odt"}.
+    The server leaves out the URL, which names a file in the jail.
+    The apps open the file in a window of their own. In a browser the client
+    posts UI_OpenLinkedDocument to the integration, with RelativePath and
+    SectionName in its Values, and the integration opens the file the path
+    names relative to the master document.
+
+    A document made of the current one, the master document Create Master
+    Document makes in a desktop app, comes with its URL only, as
+    {"url":"file:///.../book.odm"}, and the app opens it the same way.
+
+redlinerecordingforallviews: <payload>
+
+    Signals that a view turned on recording of tracked changes for all
+    views of the document. Sent to every view, the one that turned it on
+    included. <payload> is a JSON object whose "viewId" is the id of that
+    view, for example {"viewId": "1"}.
+
+comment:
+
+    Signals that comment has either been added, removed or modified. See
+    LOK_CALLBACK_COMMENT for JSON structure.
+
+a11yfocuschanged: <payload>
+
+    Sent while screen reader support is on:
+    - when the view starts with screen reader support on;
+    - when the accessibility focus goes to another paragraph, or the
+      paragraph that has it changes, and its text, headingLevel, area,
+      links, formats, changes, images, comments or contentControls differ
+      from what was last sent;
+    - when editing the text of a selected shape or a spreadsheet cell
+      starts, and when editing a cell ends;
+    - when text is selected in a formula being edited, such as a cell
+      reference picked with the mouse.
+    When the caret goes to a paragraph in a Writer table, or out of all
+    tables, a11yfocusedcellchanged is sent instead.
+
+    In the payloads of the a11y messages every value is a JSON string, as
+    the engine writes them, except inputSequence, which is a number, an
+    empty array is written as "", and an offset counts UTF-16 code units
+    of the accessible text of a paragraph. The payload is a paragraph
+    object:
+
+        {"content": "<text>", "position": "<offset>", "start": "<offset>",
+         "end": "<offset>", ...}
+
+    content is the accessible text of the paragraph, position the caret,
+    start and end the selection as for a11ytextselectionchanged. These
+    members follow only where they have a value:
+
+    listPrefixLength: the length of the bullet or number at the start of
+        content.
+    headingLevel: the outline level of a heading, from 1.
+    area: "header", "footer", "footnote" or "endnote", for a paragraph
+        outside the body text.
+    links: [{"start", "end", "url"}], the hyperlinks.
+    formats: [{"start", "end", ...}], the runs of character formatting,
+        with "bold", "italic", "underline" and "strikethrough" as "true"
+        where set, and "escapement" as "super" or "sub".
+    changes: [{"start", "end", "type", "author", "dateTime"}], the tracked
+        changes shown; type is "insertion", "deletion" or "attributes";
+        author and dateTime (ISO 8601 in whole seconds, always with the
+        time of day and with no zone) are present where known.
+    images: [{"position", "name", "description", "kind", "shapeType",
+        "anchored", "objectName"}], the objects in the paragraph; for one
+        anchored as a character, position is the offset of its character.
+        kind is "shape", "frame", "formula", "chart" or "object" and absent
+        for an image, and shapeType, such as "Rectangle", is there for a
+        shape only. An object anchored to the paragraph or to one of its
+        characters has anchored true, and position is the offset of its
+        anchor, which takes no character. For an image, a frame or an
+        embedded object, objectName is its own name, as .uno:JumpToMark
+        takes it.
+    comments: [{"start", "end", "id", "author", "text"}], the range of
+        each comment and its id as in the comment message.
+    contentControls: [{"start", "end", "type", "alias", "checked",
+        "placeholder"}]; type is "richText", "plainText", "checkbox",
+        "dropDown", "comboBox", "picture" or "date", alias is there where
+        set, checked is "true" or "false" for a checkbox, and placeholder is
+        "true" while the placeholder text shows.
+    before, after: the text of the paragraphs around this one in the same
+        text, in document order: those within the visible area extended by
+        its height above and below, or 10 on each side when the visible area
+        is not known. The paragraphs given in list and table are left out.
+        The two come together, with their rectangles: where only one side
+        has paragraphs, the other is "".
+    beforeRects, afterRects: their rectangles in twips, as "<x>, <y>,
+        <width>, <height>": in document coordinates in Writer, and from the
+        top left of the shape or cell being edited elsewhere.
+    beforeLevels, afterLevels: their heading levels, 0 for a paragraph
+        that is no heading, both present where a paragraph of either side
+        is a heading.
+    beforeLinks, afterLinks, beforeFormats, afterFormats, beforeChanges,
+        afterChanges, beforeImages, afterImages, beforeComments,
+        afterComments, beforeContentControls, afterContentControls: one
+        array per paragraph of that side, as for this one, present where a
+        paragraph of that side has such elements.
+    list: {"items": [{"level", "text", "rect"}]}, for a Writer paragraph
+        with a bullet or a number outside tables: the run of list
+        paragraphs including this one, up to 25 on each side, with the list
+        level from 0 and the rectangle as for beforeRects.
+    table: {"rowCount", "colCount", "rows": [{"row", "cells": [{"col",
+        "text", "rowSpan", "colSpan"}]}]}, for a Writer paragraph in a
+        table: the rows of the innermost table holding it, from 25 above
+        the caret's row to 25 below it. text holds the paragraphs of a cell
+        joined by "\n", a nested table as its cells' text, one per line; a
+        span is there only when above 1.
+    force: "1" when the paragraph was changed by another view, or when
+        editing the text of a selected shape or a spreadsheet cell starts,
+        so the client updates its copy even while it is composing.
+
+a11yfocusedparagraph: <payload>
+
+    The answer to geta11yfocusedparagraph, a paragraph object as for
+    a11yfocuschanged.
+
+a11ycaretposition: <offset>
+
+    The answer to geta11ycaretposition: the caret in the accessible text
+    of the paragraph that has the accessibility focus, as a plain number.
+
+a11yfocusedcellchanged: <payload>
+
+    Sent while screen reader support is on, in place of a11yfocuschanged,
+    when the caret goes to a paragraph in a Writer table, another paragraph
+    of the same cell included, or out of all tables. JSON payload:
+
+        {"outCount": "<count>", "inList": [{"rowCount", "colCount"}],
+         "row": "<row>", "col": "<column>", "rowSpan": "<rows>",
+         "colSpan": "<columns>", "paragraph": {...}}
+
+    outCount is the number of tables the caret left, inList the size of
+    each table it entered, the outermost first, both absent when there is
+    none. row and col count from 0, and are -1 when the caret left all
+    tables; a span is there only when above 1, and paragraph is the
+    paragraph object of the caret, as for a11yfocuschanged.
+
+a11yeditinginselectionstate: <payload>
+
+    Sent while screen reader support is on, when editing the text of a
+    selected shape starts or ends, or when editing a spreadsheet cell
+    starts; the end of editing a cell is an a11yfocuschanged with empty
+    content and position 0, whose other members still hold the cell's
+    values. JSON payload:
+
+        {"cell": "<0|1>", "enabled": "<0|1>", "selection": "<name>",
+         "paragraph": "<text>"}
+
+    cell is 1 for a spreadsheet cell, enabled is 1 when editing starts,
+    selection is the address of the cell or the name of the shape, and
+    paragraph the text of the paragraph that has the accessibility focus;
+    selection and paragraph are there only when editing starts, and
+    paragraph only when the text being edited has a single paragraph.
+
+a11yselectionchanged: <payload>
+
+    Sent while screen reader support is on, when an object or a table cell
+    is selected, leaves the selection, or is deleted while selected. JSON
+    payload:
+
+        {"cell": "<0|1>", "action": "<action>", "name": "<name>",
+         "text": "<text>", "contentControl": {...}}
+
+    cell is 1 for a table cell. action is "create" when the selection is
+    this object alone, "add" when a Writer shape joins the selection,
+    "remove" when it leaves it and "delete" when the selected object is
+    deleted. name is the name of the object, or of the table of a floating
+    table. On "create" and "add", text holds the start of the text. For a
+    cell it is at most 1000 characters. For an object it is its first 10
+    paragraphs, or for a floating table the first 10 paragraphs of each of
+    its first 10 cells; each one that is not empty is followed by " \n"
+    unless cut short, and all of them hold at most 1000 characters,
+    separators not counted, or 100 for a text frame, a floating table
+    included. Text cut short ends before its last space, where it has one,
+    and text is absent when empty.
+    contentControl, as an element of contentControls in a11yfocuschanged
+    without the range, is there for an object in a content control.
+
+a11ycaretchanged: <payload>
+
+    Sent while screen reader support is on, when the caret moves inside
+    the paragraph that has the accessibility focus. JSON payload:
+
+        {"position": "<offset>", "inputSequence": <sequence>}
+
+    <offset> is the caret in the accessible text of the paragraph.
+    inputSequence is the newest input of the view applied before the caret
+    was placed, absent while the client numbers no inputs, so a client that
+    moves the caret ahead of the server can find which of its Left and Right
+    keys a report does not include yet.
+
+a11ytextselectionchanged: <payload>
+
+    Sent while screen reader support is on, when the text selection in
+    the paragraph that has the accessibility focus changes. JSON payload:
+
+        {"start": "<offset>", "end": "<offset>", "inputSequence": <sequence>}
+
+    end is the end of the selection that holds the caret, start the other
+    one, both in the accessible text of the paragraph, and both -1 when
+    nothing is selected. inputSequence is as for a11ycaretchanged.
+
+cellselection: <payload>
+
+    The cell selection of the view in Calc, as cell ranges of the selected
+    sheet, sent with the cellselectionarea message. JSON payload:
+    {"part": 0, "ranges": [[0, 1, 2, 4]]}, each range as [startCol,
+    startRow, endCol, endRow]. The ranges are an empty list when only the
+    cell cursor is shown.
+
+cellcursorstate: <payload>
+
+    The cell cursor and the cell selection of the view in Calc, as cell
+    indexes of the selected sheet. Sent only to a view that turned the
+    local cell cursor on with setlocalcellcursor, in place of the
+    cellcursor and cellselection messages. JSON payload:
+    {"part": 0, "cursor": {"cell": [0, 1], "visible": true},
+    "selection": [[0, 1, 2, 4]], "inputSequence": 7}
+    with the same fields as the reply to setcellcursor. The cellcursor
+    message is still sent while a cell is edited, for the edit area.
+
+cellviewselection: <payload>
+
+    The cell selection of another view in Calc, as cell ranges of its
+    selected sheet, sent with the textviewselection message. JSON payload:
+    {"viewId": "1", "part": "0", "mode": "0", "ranges": [[0, 1, 2, 4]]}.
+    The ranges are an empty list when the other view shows only its cell
+    cursor or goes away.
+
+celladdress: <payload>
+
+    Message is sent anytime the content of the address input box should be updated.
+    The <payload> is a string representing the new content.
+
+stats: <key> <value>
+
+    Contains statistical data. Eg: 'stats: wopiloadduration 5' means that
+    wopi calls made in loading of document took 5 seconds.
+
+perm: <permission>
+
+    <permission> can be one of 'edit', 'view', 'readonly'. Client must
+    change the UI accordingly (disabling buttons etc.)
+
+wopi: <JSON>
+
+     Sent only in case storage is WOPI. Contains WOPI related
+     capabilities/information for JS part to act accordingly.
+
+     Properties mentioned:
+     + PostMessageOrigin: See WOPI specs for more information
+     + HideSaveOption: (boolean): If Collabora Office should hide the save options
+     + HidePrintOption: (boolean): If Collabora Office should hide print options
+     + HideExportOption: (boolean): If Collabora Office should hide the export options
+       this implies 'Download as' options in file menu
+     + HideRepairOption: (boolean): If Collabora Office should hide the Repair
+       undo functionality
+
+versionrestore: <action>
+
+     Possible values for <action>:
+
+     - prerestore_ack: The host can go ahead with restoring the document to an
+       earlier revision.
+
+clipboardchanged: <selection>
+
+    Sent when the content of the internal clipboard has changed.
+
+context: <applicationId> <context>
+
+    Sent when the editing context changes in the application; like when the
+    user switches from editing a textframe to editing a graphic object, etc.
+    Can be used eg. for contextual change of the toolbars.
+
+signaturestatus: <sign status>
+    Possible values:
+        0xffff - Unknown
+        0 - NOSIGNATURES
+        1 - OK
+        2 - BROKEN
+        3 - INVALID (signature is OK, but doc is modified now)
+        4 - NOTVALIDATED (signature is OK, but certificate could not be validated)
+        5 - PARTIAL_OK (signature and certificate are ok, but not all files are signed - old documents only)
+
+shapeselectioncontent: <content>
+
+    Current selection's content
+
+signedin:
+
+    The sign-in that "signin:" asked for succeeded, or the file plugin no longer asks for it.
+    The load goes on, when the document is not loaded.
+
+signinfailed:
+
+    The sign-in that "signin: <address> again" asked for ended without success. An
+    "error: cmd=storage kind=savefailed" follows when the document is not in storage.
+
+signin: <address> [origin=<origin>] [retry] [again]
+
+    The user signs in, before the document loads or over it with again, in a window that the
+    client opens at <address> from a click. That window posts
+    { MessageId: 'signin', Query: <query> } to the client, which answers with "signin <query>".
+    The client takes the post only from this server's origin and from the window that it opened.
+    origin: the PostMessageOrigin of CheckFileInfo, when it has one.
+    retry: the last sign-in did not succeed.
+    again: the document is loaded, and the file plugin refused an upload of this user.
+    Reply: "signedin:" when the sign-in succeeds.
+    Error: "error: cmd=internal kind=signinfailed" when no sign-in can start, or none
+    succeeded in time or in 5 attempts. With again it is "signinfailed:".
+    "error: cmd=load kind=docunloading" when the document ends while the user signs in, for
+    example because its last view closed: the client loads it again.
+
+mobile: <event>
+
+    Available only in the mobile (Android and iOS) apps.  When you send
+    'mobile: eventname', the socket code will fire a 'eventname' event on the
+    map.
+
+windowpaint: id=<id> width=<width> height=<height> rectangle=<x>,<y>,<width>,<height> hash=<hash> nopng
+
+    Sent to the client when the server rendered the bitmap of a dialog.
+
+    <id> is the window's int ID.
+
+    <width> is the pixel width of the returned bitmap.
+
+    <height> is the pixel height of the returned bitmap.
+
+    <x>,<y>,<width>,<height> is the rendered area of the dialog
+
+    <hash> is the hash key of this bitmap in the pixmap cache
+
+    nopng appears when the the bitmap was already in the cache, so no PNG
+    encoding happened.
+
+contentcontrol: <JSON>
+    *Properties
+        - action - show, hide, change-picture
+        - rectangles - rectangle coordinates (x-coordinate, y-coordinate, width, height)
+        - date - boolean to indicate date content control
+        - items - array of items for dropdown
+
+canonicalidchange: viewid=<id> canonicalid=<id> viewrenderedstate=<Light|Dark|Empty>
+
+unloaded: viewid=<viewId> views=<number of active views>
+
+    Sent after a view has been unloaded successfully.
+    Best to rely on this to detect unloading events.
+
+    <viewId> the unique ID of this view (meaningful only in LOKit).
+    <views> the total number of active views in the document after finishing loading this one.
+
+    See also loaded:.
+
+wopi -> server
+===============
+
+extractdocumentstructure url=<documentURL> filter=<filterType>
+
+    Extracts structured data from a document and returns it in JSON format.
+
+    - url=<documentURL> : Specifies the document location.
+
+    - filter=<filterType> : (Optional) Limits extraction to specific elements (e.g., text, contentcontrol, charts, docprops, slides). If omitted, all available data is extracted.
+
+    This command retrieves structured document data for further processing.
+
+    https://sdk.collaboraonline.com/docs/extract_transform_api.html#general-extraction
+
+transformdocumentstructure url=<documentURL> transform=<JSONTransformation> [notify=true]
+
+    Modifies a document's structure based on a JSON transformation recipe.
+
+    url=<documentURL> : Specifies the document location.
+
+    transform=<JSONTransformation> : Defines the structural modifications in JSON format.
+
+    notify=true : Optional. The kit answers with
+    'transformeddocumentstructure: <JSON>' once the transform has run. The
+    JSON has a boolean "success", false when a part of the transform was not
+    applied, and may name those parts. A spreadsheet is not transformed and
+    gets "success": false at once.
+
+    This command applies the transformation rules and returns the modified document.
+
+    https://sdk.collaboraonline.com/docs/extract_transform_api.html#general-transform
+
+extractlinktargets url=<documentURL>
+
+    This command returns a list of link targets in JSON format, which includes various document elements such as tables, images, and bookmarks.
+
+    url=<documentURL> : Specifies the document location.
+
+    You can use the target in the URL to open the document at a specific position, for example: `&target=Table1|table`
+
+getthumbnail x=<Width> y=<Height>
+
+    Generates a thumbnail image of a document or a specific element inside it.
+
+    - x=<Width> : Sets the width of the thumbnail.
+    - y=<Height> : Sets the height of the thumbnail.
+
+    Usage:
+    Sent via HTTP POST to /cool/get-thumbnail with the document file.
+
+    Optionally, specify a target to generate a thumbnail for a specific element (e.g., a table, image, or heading).
+
+    https://sdk.collaboraonline.com/docs/linking_api.html?highlight=thumbnail
+
+getslidesheet
+
+    Paints the slides of a presentation or drawing into one PNG image, 1200
+    pixels wide and at most 4096 pixels tall, with up to four slides in a row
+    for a short deck and up to ten for a long one. The first 100 slides are
+    painted. The kit answers with
+    'sendslidesheet: slides=<count> painted=<count>' followed by a newline and
+    the PNG bytes, where slides is the number of slides in the document and
+    painted the number the image shows, or with 'sendslidesheet: error' when
+    the document is not a presentation or drawing, or has no slides to paint.
+
+rendersearchresult <searchResultXml>
+
+    This command generates an image (PNG) of a specific search result within a document.
+
+    - <searchResultXml>: The XML file representing the search results, detailing the position of the search hits within the document.
+
+    This adds a new service render-search-result, which renders an
+    image of the position where, the search fund a hit. The search
+    result contains the information in which object or paragraph,
+    which is just the node id and node type from the document model.
+
+    The service takes the document and the search result (xml file)
+    as the input and returns a PNG image as the output.
+
+child -> parent
+===============
+
+curpart: part=<partNumber>
+
+    Sent to the parent process before certain messages that the parent
+    needs to act on in addition to passing them on to the client, like
+    invalidatetiles:
+
+errortoall: cmd=<command> kind=<kind> [code=<error_code>]
+
+    Causes the parent to send the corresponding error: message to all
+    clients.
+
+saveas: url=<url> filename=<filename>
+
+    <url> is a URL of the destination, encoded. Sent from the child to the
+    parent after a saveAs() completed.
+    <filename> is the resulting jailed filename of the newly created file.
+
+client-<sessionId> <Payload Message>
+
+    Forwarding message between a child and its parent session.
+    The payload message is forwarded to the ClientSession.
+
+procmemstats: pid=<pid> pss=<pss in kb> dirty=<private dirty in kb>
+
+    Memory information sent periodically to parent process by each of
+    the kit processes.
+
+loadtiming: <key>=<us> [<key>=<us> ...]
+
+    Kit-side debug-overlay load checkpoints; each value is microseconds
+    since the steady_clock epoch. Consumed by wsd, not forwarded.
+
+clipboardcontent: file=<file>
+
+    in reply to a getclipboard: message.
+
+    <file> is a path to the clipboard content which is of the format:
+
+    mime_type\n
+    length\n
+    <binary selection content>
+    ...
+
+traceevent:
+forcedtraceevent:
+
+     Followed by a number of lines consisting of Chrome Trace Event
+     formatted data recorded by the comphelper::TraceEvent API in the
+     core parts of the kit process.
+
+     The forcedtraceevent variant causes the data to be written to the
+     output file even if Trace Event recording is not turned on at the
+     moment. This is for metadata information.
+
+parent -> child
+===============
+
+child-<sessionId> <Payload Message>
+
+    Forwarding message between a parent and its child session.
+    The payload message is forwarded to the ChildSession.
+
+child-<sessionId> getclipboard [mimetype=<mimeType>]:
+
+     fetches the clipboard for this view and returns a
+     clipboardcontent message. If mimetype is present limit
+     the clipboard formats to that comma separated list of
+     mimetypes, otherwise provide the complete clipboard.
+
+child-<sessionId> setclipboard name=<name>:
+
+     Sets the clipboard content for this view from the file with the name <name>.
+
+     The format of the data in <name> is:
+     mime_type\n
+     length\n
+     <binary selection content>
+     ...
+
+child-<sessionId> slidelink addsource source=<encoded persistent link> [name=<encoded name>]
+child-<sessionId> slidelink removesource source=<encoded persistent link>
+
+    Keeps a source document in the document on its own, under the name
+    given, or keeps it no more. The server sends them for a view that may
+    change the document: addsource on a remotelinkkeep with keep=1, and
+    removesource on a remotelinkkeep with keep=0 and on every
+    remotelinkremove. A source linked as a whole
+    presentation is kept for as long as that link holds: an addsource
+    leaves its name as the link records it, and a removesource leaves it
+    kept. A client that sends either is answered kind=syntax by
+    the server. Each is one undo step. Nothing is answered: the kit sends
+    slidelinks again when the kept sources changed, and a source kept
+    already under that name, or not kept, leaves the document as it is.
+
+remotedocevent tag=<t> source=<encoded persistent link> event=<event> [part=<p>] [value=<v>] [kind=<k>] [time=<encoded-time>]
+
+    An event about a remote document a view subscribed to with
+    remotedocsubscribe, named by the persistent link its remote link is
+    bound to. The tag is the session id of the view that opened the
+    subscription. The engine does not read these events yet, and the views
+    learn the state of their links from the remotelinks message. <event> is
+    one of:
+    * 'connected': the remote document is loaded and events are flowing
+    * 'modified': the remote document's modified state changed to <value>
+    * 'saved': the remote document uploaded a new file to storage; <time> is
+      the storage's last-modified time for the new content, so the source is
+      newer than the copy shown here
+    * 'invalidated': the content of part <part> changed (-1 covers documents
+      without parts); invalidations are coalesced, so one event stands for a
+      burst of changes
+    * 'structure': parts were added, removed or resized
+    * 'disconnected': the connection was lost; the server is reconnecting
+    * 'failed': the connection is given up until a new subscription
+    * 'missing': the source could not be read from storage (a missing file
+      among the reasons); <kind> names the reason and the links to it are broken
+    * 'unsubscribed': the link was dropped on request
+    * 'idle': the remote document was unloaded because nobody used it for its
+      idle timeout. The link ended and is not dialed again on its own, and
+      the subscription stays listed in the 'idle' state. A new subscription
+      dials the link again and asks for the preview index again
+    * 'error': the subscription failed; <kind> names the reason, among them
+      'notfound' for a persistent link no remote link is bound to and
+      'notoken' for a source the view holds no token for
+
+child-<sessionId> executescript <callId> <startLine> <argumentsLength> <source>
+<arguments><script>
+
+    Runs <script>, which the server made from the installed code of an extension for an
+    'callextension' of the client, as a JavaScript snippet in the kit's JS UNO, calls the function
+    that <script> evaluates to with the elements of <arguments> as its arguments, and replies via
+    'executescriptresult:' tagged with the same <callId>.  After the first newline, the first
+    <argumentsLength> bytes are <arguments>, the JSON text of an array, and the rest is <script>.
+    <startLine> (1-based) and <source> are the coordinates QuickJS attributes to any stack frame the
+    script produces, so an exception thrown from inside <script> at its own (1-based) line N reports
+    as <source>:<startLine>+N-1:<column>.
+
+disconnect
+
+    Signals to the child that the client for the respective connection
+    has disconnected.
+
+exit
+
+    Signals to the child that the process must end and exit.
+
+
+Admin console
+===============
+
+Client can query admin console to get information about currently opened
+documents. Following information about the document is exposed:
+
+* PID of the process hosting the document
+* Number of client views opening this document
+* Name of the document (URL encoded)
+* Memory consumed by the process (in kilobytes)
+* Elapsed time since first view of document was opened (in seconds)
+
+Admin console can also opt to get notified of various events on the server. For
+example, getting notified when a new document is opened or closed. Notifications
+are commands sent from server to the client over established websocket.
+
+Before doing anything, clients must authenticate by providing an auth token with
+'auth' command.
+
+client -> admin
+==============
+
+auth jwt=<jwtToken>
+
+    Authenticate the client with provided jwtToken. This is necessary before any
+    other command.
+
+subscribe <space separated list of commands>
+
+    Where list of commands are the ones that client wants to get notified
+    about. For eg. 'subscribe adddoc rmdoc'
+
+version
+
+    Queries the server for current version of lokit and coolserver. See
+    'lokitversion' and 'coolserver' in admin -> client for the format of
+    response message.
+
+documents
+
+    Queries the server for list of opened documents. See `documents` command
+    in admin -> client section for format of the response message
+
+history
+
+    Queries the server for list of opened and expired documents with their
+    snapshots. Returns a json object and it looks like:
+
+    { "History" :
+            {
+                "documents": [
+                    {
+                        "filename":"hello-world.odt",
+                        "start":1492104619,
+                        "end":1492104680,
+                        "pid":12302,
+                        "snapshots": [
+                            {
+                                "creationTime":1492104619,
+                                "memoryDirty":0,
+                                "activeViews":1,
+                                "views":["0008", ...],
+                                "lastActivity":1492104619
+                            },
+                            {
+                            ...
+                            }
+                        ]
+                    },
+                    {
+                    ...
+                    }
+                ],
+                "expiredDocuments" : [...]
+            }
+    }
+
+mem_consumed
+sent_bytes
+recv_bytes
+
+    Queries for total memory or bandwidth being consumed by the server
+    in kilobytes. For mem_consumed this includes processes - coolwsd,
+    coolforkit, and child processes hosting various documents. For
+    sent/recv_bytes this includes only external traffic.
+
+active_docs_count
+
+    Returns total number of documents opened
+
+active_users_count
+
+    Returns total number of users connected. This is a summation of number
+    of views opened of each document.
+
+settings
+
+    Queries the server for configurable settings from admin console.
+
+log_lines
+    Gets last n lines from "coolwsd.log" file.
+
+channel_list
+    Gets the log channels list with their respective log levels.
+
+update-log-levels
+    Updates the log channels' log levels with the given log levels. Format is: "update-log-levels channel1name=loglevel channel2name=loglevel".
+
+set <setting1=value1> <setting2=value2> ...
+
+    Sets a particular setting (must be one returned as response to
+    `settings` command) to value.
+
+    There are only 4 configurable settings as of now.
+
+    mem_stats_size: Number of memory consumed values that server caches
+    atmost.
+    mem_stats_interval: Time after which server calculates its total memory
+    consumption
+    cpu_stats_size: Number of cpu usage values that server caches atmost.
+    cpu_stats_interval: Time after which server calculates its total cpu
+    usage.
+
+    Note: cpu stats gathering is a TODO, so  not functional as of now.
+
+kill <pid>
+
+     <pid> process id of the document to kill. All sessions of document would be
+     killed. There is no way yet to kill individual sessions.
+
+wopiSrcMap
+
+    get map of wopiSrc<->routeToken
+
+verifyauth jwt=<jwt_token> id=<unique_identifier>
+
+    verify jwt token without shutting down the socket connection, works only with monitor
+
+routetokensanitycheck
+
+    The routetokensanitycheck protocol is used to request a sanity check for route tokens by the indirection server.
+
+    Usage:
+
+    - Sent as a request to verify the validity of route tokens.
+
+    - Ensures that tokens are correctly formatted and authorized.
+
+admin -> client
+===============
+
+Commands marked with [*] are notifications that are delivered only if client is
+subscribed to these commands using `subscribe` (see client->admin
+section). Others are just response messages to some client command.
+
+[*] adddoc <pid> <filename> <sessionid> <username> <userid> <memory consumed>
+           <wopiHost> <isViewReadOnly> <wopiSrc> <dockey>
+
+    <pid> process id hosting the document
+    <filename> URL encoded name of the file
+    <sessionid> string identifying the view of this document
+    <memory consumed> RSS of <pid> in kilobytes
+    <wopihost> storage host on which document exist
+    <isViewReadOnly> if the view is readonly
+    <wopiSrc> wopisrc of the document
+    <dockey> unique identifying key of the document
+
+[*] rmdoc <pid> <sessionid>
+
+    <pid> process id hosting the document
+    <sessionid> view which was closed
+
+[*] mem_stats <memory consumed>
+
+    <memory consumed> in kilobytes sent from admin -> client after every
+    mem_stats_interval (see `set` command for list of settings)
+
+[*] propchange <pid> <property> <new-value>
+
+    Notifies of a property change on a pid's property. Properties can
+    include:
+       "mem" <memory consumed> - in kilobytes of the process.
+
+[*] resetidle <pid>
+
+    <pid> process id hosting the document
+    reset the idle time counter for the document
+
+[*] updateroutetoken <JSON string>
+
+    <JSON string> contains the map of serverId as key and routeToken as value
+
+[*] routing_rmdoc <wopiSrc>
+
+    <wopiSrc> of the document that is getting removed, fired when all the views gets expired
+
+    note: This might get additional parameters in future
+
+[*] wopiSrcMap <JSON string>
+
+    wopiSrcMap:
+    {
+        "routeToken": "abcpqr"
+        "wopiSrc" : ["wopiSrc1", "wopiSrc2"]
+    }
+    <JSON string> contains the map wopiSrc<->routeToken
+
+InvalidAuthToken
+
+    This is sent when invalid auth token is provided in 'auth' and 'verifyauth' command. See
+    above.
+
+NotAuthenticated
+
+    When client sends an admin command that requires authentication.
+
+ValidAuthToken
+
+    This is sent when valid token is provided in 'verifyauth' command. See above
+
+documents <pid> <filename> <number of views> <memory consumed> <elapsed time> <idle time>
+<pid> <filename> ....
+...
+
+    <elapsed time> is in seconds since the first view of the document was opened
+    <idle time> is in seconds since some user did something in his view of the document (even just moving
+        the insertion cursor)
+    <number of views> Number of users/views opening this(<pid>) document
+    Other parameters are same as mentioned in `adddoc`
+
+    Each set document attributes is separated by a newline.
+
+mem_consumed <memory>
+    Total memory being consumed by Collabora Office.
+total_avail_mem <memory>
+    Total memory available to whole Collabora Office. This takes into account
+    the memproportion setting, if set by the user, when calculating the amount
+    of memory available to the process.
+
+sent_bytes <memory>
+recv_bytes <memory>
+
+    <memory> in kilobytes
+
+active_docs_count <count>
+
+active_users_count <count>
+
+settings <setting1=value1> <setting2=value2> ...
+
+    Current value of each configurable setting.
+
+mem_stats <comma separated list of memory consumed values>
+
+     The length of the list is equal to the value of setting
+     mem_stats_size`
+
+coolserver <JSON string>
+
+    The returned JSON string contains information in the following format:
+    {Version: <>, Hash: <>}
+
+    Eg: {"Version": "master..",
+         "Hash": "4897710"}
+
+lokitversion <JSON string>
+
+    JSON string contains version information in format:
+    {ProductName: <>, ProductVersion: <>, ProductExtension: <>, BuildId: <>}
+
+    Eg: {"ProductName": "Collabora Office",
+         "ProductVersion": "26.04",
+         "ProductExtension": ".0.0.alpha0",
+         "BuildId": "<full 40 char git hash>"}
+
+/cool/collab/ws WebSocket endpoint
+==================================
+
+The /cool/collab/ws WebSocket is separate from the per-document /cool/ws session.  A CODA or COWASM
+client opens it to coordinate with any other clients editing the same document: it surfaces a
+per-doc user list, lets peers signal that local editing has started, and exchanges document bytes
+through one-shot HTTP byte-stream URLs.  One CollabBroker per docKey lives on the server side and
+brokers all messages for that document.
+
+Connection:
+
+    wss://<host><service-root>/cool/collab/ws?WOPISrc=<wopi-url>&protocol=<number>[&page=<id>]
+
+    <wopi-url> is the WOPISrc of the document, as for /cool/ws, without an access token (which
+    the client sends in its first message, and which is what authenticates the connection, so that
+    the server takes the upgrade from any Origin).
+    "protocol" is the number of the protocol that the client speaks (see "Protocol numbers"
+    below).  "page", which a client may leave out, is an ID of up to 64 letters, digits and hyphens
+    that the client's page keeps over its reconnects.  The server announces the editing of a page
+    once (see {"type":"editing_started"} below).  The server refuses the upgrade with 400 when
+    WOPISrc is missing, or when client_document_loading.enable in coolwsd.xml is off.
+    The first message from the client is
+
+        access_token <token>
+
+    with the URI-encoded access token for <wopi-url>.  When the server cannot speak to a client
+    with that protocol number, or the number is missing or not readable, the server replies with
+
+        error: cmd=collab kind=badprotocolversion
+
+    and closes the WebSocket.  (A later server may add further fields to that line, so a client
+    takes a line that starts with it, followed by a space or the end of the line, as this refusal.)
+    Otherwise, the server sends "progress: validating",
+    ignores further messages while it checks the WOPI host and calls CheckFileInfo, and derives
+    the docKey of the document from <wopi-url>, the same as for the /cool/ws session of the
+    document.  It replies with one of
+
+        error: cmd=collab kind=accesstoken
+        error: cmd=internal kind=unauthorized[ code=<base64 SSL verification message>]
+        error: cmd=internal kind=timeout
+        error: cmd=storage kind=loadfailed
+
+    and closes the WebSocket on failure ("kind=accesstoken" when the first message is not
+    "access_token <token>"), or sends {"type":"user_list",...} and then {"type":"authenticated",...}
+    on success.  From then on, every message in either direction is a single JSON object with a
+    "type" field.
+
+Protocol numbers:
+
+    The client gives the number of the protocol that it speaks.  The server either refuses with
+    "kind=badprotocolversion" when it cannot speak to that client, or sends the number of the
+    protocol that it speaks with the client, which is never higher than the client's, as
+    "protocol" in {"type":"authenticated"}.  The client gives up when it cannot speak that
+    number.  Number 1 is the protocol of the first server that has protocol numbers.  Both sides
+    ignore a query parameter, a field, a server -> client message type and a stream name that they
+    do not know.  (The server answers a client -> server message type that it does not know with
+    {"type":"error"}.)  So a new optional field, a new server -> client message type or a new
+    stream name needs no new number.  A new client -> server message type, a field that the
+    receiver must understand, or a changed meaning of a message gets a new number.
+
+The editor frame:
+
+    A CODA client opens a document from an integrator in the editor frame, the frame into which the
+    integrator posts its form for the editor page (the urlsrc of the discovery).  The client
+    replaces the contents of that page with its own page, which keeps the address of the editor
+    page and so runs under the Content-Security-Policy of the editor page.  A server whose
+    /hosting/capabilities says "hasClientDocumentLoadingSupport": true keeps
+
+    - the editor page at <service-root>/browser/<hash>/cool.html, and /hosting/capabilities,
+      /cool/collab and /cool/ws under the same <service-root>;
+    - 'self' in connect-src, script-src, style-src, font-src and img-src of the
+      Content-Security-Policy of the editor page, and data: in its img-src;
+    - no form-action there, or one that allows 'self' (the client posts the integrator's form into
+      the frame again for the server's own editor).
+
+    A server that has to change one of these gets a new protocol number, so that older clients
+    fall back to the server's own editor.  (That needs the pages of older clients to still reach
+    /cool/collab.  Where they cannot, the server also stops saying
+    "hasClientDocumentLoadingSupport", so that older clients fall back before they load their page.)
+
+server -> client messages on /cool/collab/ws
+--------------------------------------------
+
+{"type":"authenticated","protocol":<number>,"fileInfo":{...}}
+
+    Sent once the wopiSrc + access_token pair has been accepted.  "fileInfo" holds the file
+    properties of the wopi: message to a /cool/ws session, such as "UserCanWrite", "EnableShare"
+    and the "Hide..." and "Disable..." options.  It leaves out "FileUrl", as the document comes
+    through fetch, and the values that only a /cool/ws session has: "TemplateSource" and the AI
+    settings.  "protocol" is the number of the protocol that the server speaks with the client.
+
+{"type":"user_list","users":[<user>,...],"editingActive":<bool>}
+
+    Initial snapshot of the connected user set, sent right before {"type":"authenticated"} (and
+    left out when the server is shutting down).  It covers the users of the other /cool/collab
+    connections and of the /cool/ws sessions on the same document.  The broker only tracks the
+    /cool/ws sessions while a /cool/collab connection is open, so for the first connection they
+    arrive after {"type":"authenticated"}, as {"type":"user_joined"} (followed by
+    {"type":"editing_started"} for one that edits).  Each <user> object carries "id" (the
+    integrator user id) and "name" (display name).  When a user of a /cool/collab connection has an
+    avatar registered with the
+    broker, the object also carries "avatar":"<path>" pointing at the /cool/collab/avatar endpoint
+    described below.  "editingActive" is true once any peer has sent {"type":"editing_started"}, or
+    a /cool/ws session has started editing.  Each <user> object also carries "connection",
+    the ID of its /cool/collab connection or /cool/ws session, which is unique within the server and
+    tells apart several connections of one user.
+
+{"type":"user_joined","user":<user>}
+{"type":"user_left","user":<user>}
+
+    A peer connected or disconnected, also one of a /cool/ws session.  Sent to every other client.
+    A /cool/ws session that loads the document again after an upload through /cool/collab keeps
+    its <user>, so that neither is sent for it, unless it is not back within 30 seconds.
+
+{"type":"editing_started","user":<user>}
+
+    Some peer transitioned from viewing to editing.  Sent when a page sends its first
+    {"type":"editing_started"}, and when a /cool/ws session starts editing.  The broker
+    tracks an "editing started" flag, so a late-joining client gets the same information through
+    user_list's "editingActive".
+
+{"type":"editing_stopped"}
+
+    No peer edits any longer: no user that sent {"type":"editing_started"} still counts as editing
+    (see {"type":"bye"}), and every /cool/ws session that edited has left or switched to viewing.
+    Sent to every client when the "editing started" flag goes off, which a later user_list
+    reports as "editingActive":false.
+
+{"type":"switch_to_collab","user":{"id":"<id>","name":"<name>"}}
+{"type":"saved_and_switching","user":{"id":"<id>","name":"<name>"}}
+
+    Sent during a local-to-server transition.  "switch_to_collab" comes from a peer that wants to
+    join collaborative editing, or from a /cool/ws view that sent "requestcollabediting", and only
+    reaches a peer that edits (so far one whose user sent {"type":"editing_started"}).
+    "saved_and_switching" comes from a peer that edited a local copy, once it has saved that copy
+    back to the integrator or has nothing to save.
+
+{"type":"fetch_url","stream":"<name>","requestId":"<id>","url":"<url>",...}
+
+    Reply to a client-sent {"type":"fetch"}: the one-shot URL that the client can GET to download
+    the bytes of the stream, as a path
+    (/cool/collab/fetch?token=<one-shot-token>&WOPISrc=<wopi-url>, without host and
+    without service root).  For the "contents" stream, the reply also carries "filename":"<name>"
+    with the document filename and "lastModifiedTime":"<time>" with the version in storage, when
+    known, both as of the CheckFileInfo when the connection signed in.
+
+{"type":"fetch_error","stream":"<name>","requestId":"<id>","error":"<text>"[,"cleanExport":false]}
+
+    Reply to a client-sent {"type":"fetch"} that cannot be served ("Stream not available",
+    "Session expired", "Server shutting down").  A "settingsFile" fetch can also fail with
+    "Unknown list", "Unknown group", "Settings list not available" (the server could not download
+    or read the list) and "Not in settings list".  A fetch of the document bytes ("contents") by a
+    user whose integrator disallows a clean copy (DisableExport,
+    DisableCopy or WatermarkText) carries "error":"Export not allowed" and "cleanExport":false; such a
+    user can open the document only through /cool/ws.  The same goes for a user who may only comment
+    or only manage tracked changes (UserCanOnlyComment or UserCanOnlyManageRedlines), or who is
+    restricted (IsUserRestricted, with restricted_commands not empty) or locked (IsUserLocked, with
+    feature_lock.locked_commands not empty), but with
+    "error":"Restricted editing".
+
+{"type":"upload_url","stream":"contents","requestId":"<id>","url":"<url>"}
+
+    Reply to a client-sent {"type":"upload"}: the one-shot URL that the client can POST the
+    modified document bytes to, as a path
+    (/cool/collab/put?token=<one-shot-token>&WOPISrc=<wopi-url>, without host and
+    without service root).
+
+{"type":"upload_error","stream":"<name>","requestId":"<id>","error":"<text>"[,"permanent":true]}
+
+    Reply to a client-sent {"type":"upload"} that cannot be served ("Upload only supported for
+    contents stream", "The host allows this user no writes", "The upload has neither
+    lastModifiedTime nor force", "The upload has a lastModifiedTime that cannot go into a header",
+    "Session expired", "Server shutting down").  With "permanent":true, a repeat of the request
+    gets the same reply while the rights of the user stay as they are.  An upload by a user whose
+    fetch of "contents" gets "cleanExport":false carries "error":"User up-loading but has no
+    download rights".
+
+{"type":"access_token","accepted":<bool>}
+
+    Reply to a client-sent {"type":"access_token"}: whether the server took the new token (not when
+    the integrator refused it or did not answer, or when it is for another user).  When it did not,
+    the connection keeps the token that it had.
+
+{"type":"error","error":"<text>"[,"requestId":"<id>"]}
+
+    The client sent a malformed frame ("Invalid JSON", "Invalid JSON object", or "Unknown message
+    type", the latter with the "requestId" of the message).
+
+client -> server messages on /cool/collab/ws
+--------------------------------------------
+
+{"type":"fetch","stream":"<name>","requestId":"<id>"}
+
+    Request a one-shot URL for downloading the bytes of a stream: "contents" (the default, the
+    current document bytes, from the integrator's FileUrl when CheckFileInfo has one),
+    "userSettings" (the settings list that UserSettings of CheckFileInfo names) or
+    "sharedSettings" (the settings list that SharedSettings of CheckFileInfo names).  Server
+    replies with {"type":"fetch_url"} (success) or {"type":"fetch_error"} (failure), carrying the
+    same "requestId" so the client can correlate replies with requests (and none when the request
+    had none).
+
+{"type":"fetch","stream":"settingsFile","requestId":"<id>","list":"<list>","group":"<group>",
+ "uri":"<uri>"}
+
+    Request a one-shot URL for downloading one file that a settings list names.  "list" is
+    "shared" or "user", "group" is "template", or "cloudproviders" in the "shared" list only,
+    and "uri" is the uri of the entry as the "sharedSettings" or the "userSettings" stream
+    gives it.  The server downloads that list itself, once for the connection, and looks in
+    the group for the entry with the same file name.  The URL downloads the uri of that entry.
+    Server replies with {"type":"fetch_url"} or {"type":"fetch_error"} as for the other
+    streams.
+
+{"type":"upload","stream":"contents","requestId":"<id>"(,"lastModifiedTime":"<time>"|,"force":true)}
+
+    Request a one-shot URL for uploading modified document bytes.  Server replies with
+    {"type":"upload_url"} (success) or {"type":"upload_error"} (failure), with "requestId" as for
+    "fetch".  With "lastModifiedTime",
+    the upload is refused with 409 if storage no longer has the version of that time.  The client
+    gets that time as "lastModifiedTime" in the {"type":"fetch_url"} for the "contents" stream, and
+    then as "LastModifiedTime" in the JSON that each successful /cool/collab/put returns.  With
+    "force":true instead, storage takes the upload unchecked (for a user who chose to overwrite, or
+    for a client that has no version, as the integrator gives none).  The upload needs one of the
+    two, and with both, "force" wins.
+
+{"type":"editing_started"}
+
+    This view has just transitioned from viewing to editing.  Broadcast as
+    {"type":"editing_started","user":<self>} to every other client and sticks the "editingActive"
+    flag in subsequent user_list snapshots.  The broadcast goes out once per user and page, by the
+    "page" of the connection, or by the connection itself for a client that gives none, so a page
+    that reconnects is not announced again, while another page of the same user is.  After a bye,
+    the page's next editing_started is announced again.  A client that connects again and still
+    edits sends this message again.  The flag is cleared again once no such user still counts as
+    editing (see {"type":"bye"}) and every /cool/ws session that edited has left or switched to
+    viewing.  One user can have several pages, such as one on each machine.
+
+{"type":"switch_to_collab"}
+{"type":"saved_and_switching"}
+
+    Drive the local-to-server transition: a peer that wants to join collaborative editing sends
+    "switch_to_collab", and a peer that edits a local copy answers with "saved_and_switching" once
+    it has saved that copy back to the integrator or has nothing to save.  The server does not tie
+    the two together.  "switch_to_collab" is forwarded to the
+    other peers that edit, and "saved_and_switching" to all other
+    peers, both with the sender's user object added.
+
+{"type":"bye"}
+
+    Sent right before the client closes the WebSocket as an orderly disconnect marker.  A user who
+    was editing stops counting as editing when its last connection sends it.  When that connection
+    closes without it, the user counts as editing for a grace period of 30 seconds more in case
+    the client reconnects.  When the last connection of a document closes without it, the broker
+    keeps its state for the same period; "bye" lets the broker reclaim itself immediately.
+
+{"type":"access_token","token":"<token>"}
+
+    A new access token for <wopi-url>, URI-encoded as in the first message, such as one that the
+    integrator posts to the editor page with Reset_Access_Token.  The server checks it with a
+    CheckFileInfo and takes it, together with the rights that it gives, for the fetches and uploads
+    that follow, if it is for the same user.  The server answers with {"type":"access_token"} at
+    most once per request (it checks one request at a time, and of the requests that arrive
+    meanwhile only the newest, after that one).  A token that the
+    client sends before "authenticated" is checked after it.
+
+HTTP byte-stream endpoints under /cool/collab/
+----------------------------------------------
+
+These endpoints are reached over the same origin that serves the WebSocket, which is also the
+origin of the page of CODA and COWASM, so they answer without CORS headers.  Their
+one-shot token is what authenticates a request.  Each of these addresses that the server hands out
+also carries the WOPISrc of the document without its query (and the server's RouteToken when it has
+one), so that a load balancer that routes by WOPISrc sends it to the server of the document.
+Clients use the addresses as they get them, so a later server can change their form.
+
+/cool/collab/fetch?token=<one-shot-token>&WOPISrc=<wopi-url>
+
+    GET.  Returns the bytes of the stream that the matching {"type":"fetch"} WS request resolved
+    to.  The token is one-shot: it is consumed by the first request, also one that then fails, and
+    it expires after 5 minutes.  The reply is 400 without a token, 401 for an unknown or expired
+    token, 410 when the /cool/collab connection that asked for the token is no longer open,
+    and 403 or 502 when the integrator refused or failed.  A request
+    with another method gets 405, and leaves the token for a request with the right method.
+
+/cool/collab/put?token=<one-shot-token>&WOPISrc=<wopi-url>
+
+    POST.  Accepts modified document body bytes from a peer that requested an upload URL via
+    {"type":"upload"}.  Same one-shot token semantics and replies, plus 409 as described for
+    {"type":"upload"}, 423 while another editor holds the lock, and 413 for a body larger than
+    storage.wopi.max_file_size.  On success,
+    the reply is 200 with the integrator's PutFile answer (or with
+    only the "LastModifiedTime", when the integrator answered with a temporary error, or not at all,
+    but storage has the uploaded version).
+
+/cool/collab/avatar?userId=<user-id>&token=<access-token>&WOPISrc=<wopi-url>
+
+    GET.  Returns the avatar bytes for the user, fetched by the server from the URL the integrator
+    supplied in WOPI's UserExtraInfo.avatar so the client never sees integrator-internal URLs.
+    <access-token> is the access token of the document's /cool/collab connections, which changes
+    every 5 minutes (the previous one stays valid until the next change), and the client gets the
+    whole URL as "avatar" in a <user> object.  No message renews that URL, so it stops working
+    after the second change.  The reply is 400 when a parameter is missing, 401 for an access token
+    that is no longer valid or when no /cool/collab connection to the document is open, and 404
+    when the user has no avatar.  A request with another method than GET gets 405.

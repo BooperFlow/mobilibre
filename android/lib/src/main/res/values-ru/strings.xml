@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="temp_file_saving_disabled">Исходное приложение открыло общий доступ только для чтения. Чтобы внести изменения, используйте «Редактировать копию».</string>
+    <string name="loading">Загрузка...</string>
+    <string name="preparing_for_the_first_start_after_an_update">Подготовка к первому запуску после обновления.</string>
+    <string name="saving">Сохранение...</string>
+    <string name="cannot_open_file_chooser">Не удается открыть диспетчер файлов</string>
+    <string name="failed_to_insert_image">Не удалось вставить изображение</string>
+    <string name="failed_to_load_file">Не удалось определить файл для загрузки</string>
+    <string name="storage_permission_required">Требуется разрешение на сохранение</string>
+    <string name="ask_for_copy">Этот документ только для чтения. Хотите сделать копию для редактирования?</string>
+    <string name="edit_copy">Редактировать копию</string>
+    <string name="view_only">Только просмотр</string>
+    <string name="restarting">Перезапуск...</string>
+    <string name="exiting">Выход...</string>
+    <string name="rate_our_app_text">Если вам понравилось приложение, поставь, пожалуйста, 5 звезд в Google Play. Ваши хорошие отзывы - наша лучшая мотивация.</string>
+    <string name="rate_our_app_title">Спасибо за использование %1$s!</string>
+    <string name="later">Позже</string>
+    <string name="rate_now">Оценить сейчас</string>
+    <string name="file_chromeos_read_only">Этот файл нельзя сохранить в этом месте; он открыт только для чтения. Переместите его в файлы Play, чтобы получить полный доступ для чтения и записи.</string>
+    <string name="ask_for_convert_odf">Подтвердить формат файла</string>
+    <string name="use_odf">Использовать формат ODF</string>
+    <string name="use_text">Использовать текстовый формат</string>
+    <string name="cant_open_the_document">Не удалось открыть документ</string>
+    <string name="convert_odf_message">Этот документ может содержать форматирование или содержимое, которые не могут быть сохранены в выбранном формате файла \"Текст\".</string>
+    <string name="all_files_access_title">Открыто в режиме только для чтения</string>
+    <string name="all_files_access_message">Приложение, поделившееся этим файлом, запретило сохранять в него изменения.\n\nПредоставьте разрешение «Доступ ко всем файлам», чтобы это приложение могло записывать файл в место его хранения, и тогда вы сможете редактировать его здесь.</string>
+    <string name="all_files_access_grant">Разрешить доступ</string>
+    <string name="do_not_ask_again">Не спрашивать снова</string>
+    <string name="failed_to_save_file">Не удалось сохранить изменения в файл</string>
+    <string name="webview_too_old_title">Требуется обновление WebView</string>
+    <string name="webview_too_old_message">%1$s показывает документы с помощью компонента WebView этого устройства, но его версия слишком старая.\n\nУстановлено: %2$s, версия %3$d\nТребуется: версия %4$d или новее\n\nПроверьте, доступно ли обновление. Если нет, это устройство не сможет открывать документы с помощью %1$s.</string>
+    <string name="webview_update">Проверить обновления</string>
+    <string name="webview_too_old_close">Закрыть</string>
+</resources>

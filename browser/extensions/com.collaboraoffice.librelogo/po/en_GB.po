@@ -1,0 +1,277 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: com.collaboraoffice.librelogo\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 18:34+0000\n"
+"PO-Revision-Date: 2026-11-28 07:21+0000\n"
+"Last-Translator: Rob Pearson <rob.dunedin@users.noreply.hosted.weblate.org>\n"
+"Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/"
+"collabora-online/extensions/librelogo/en_GB/>\n"
+"Language: en_GB\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: Weblate 2026.12.dev0\n"
+
+#: panel.js:449
+msgid "%1 has no embedded LibreLogo program."
+msgstr "%1 has no embedded LibreLogo program."
+
+#: panel.js:444
+msgid "%1 is not a valid SVG file."
+msgstr "%1 is not a valid SVG file."
+
+#: panel.js:419
+msgid "Animation"
+msgstr "Animation"
+
+#: ui.json:commands.back
+msgid "Back"
+msgstr "Back"
+
+#: panel.js:420
+msgid "Beaver"
+msgstr "Beaver"
+
+#: index.html:66
+msgid "Cancel"
+msgstr "Cancel"
+
+#: ui.json:notebookbar.group.logoCanvas
+msgid "Canvas"
+msgstr "Canvas"
+
+#: ui.json:commands.clearscreen
+msgid "Clear Screen"
+msgstr "Clear Screen"
+
+#: index.html:38
+msgid "Command line"
+msgstr "Command line"
+
+#: index.html:46
+msgid "Copy the document text (or the selection) into the editor"
+msgstr "Copy the document text (or the selection) into the editor"
+
+#: panel.js:381
+msgid "Could not insert the drawing: %1"
+msgstr "Could not insert the drawing: %1"
+
+#: panel.js:456
+msgid "Could not read %1: %2"
+msgstr "Could not read %1: %2"
+
+#: panel.js:395
+msgid "Could not save %1: %2"
+msgstr "Could not save %1: %2"
+
+#: panel.js:486
+msgid "Could not start LibreLogo: %1"
+msgstr "Could not start LibreLogo: %1"
+
+#: panel.js:392
+msgid "Downloaded %1"
+msgstr "Downloaded %1"
+
+#: panel.js:194
+msgid "Drawing removed from the document."
+msgstr "Drawing removed from the document."
+
+#: index.html:58
+msgid "Empty: the Writer document (or the selected text) is the program."
+msgstr "Empty: the Writer document (or the selected text) is the program."
+
+#: index.html:53
+msgid "Examples"
+msgstr "Examples"
+
+#: index.html:40
+msgid "Execute the command line (Enter)"
+msgstr "Execute the command line (Enter)"
+
+#: ui.json:commands.forward
+msgid "Forward"
+msgstr "Forward"
+
+#: index.html:48
+msgid "From SVG"
+msgstr "From SVG"
+
+#: index.html:46
+msgid "From document"
+msgstr "From document"
+
+#: ui.json:commands.home
+msgid "Home"
+msgstr "Home"
+
+#: index.html:72
+msgid "Insert the drawing into the document after each run"
+msgstr "Insert the drawing into the document after each run"
+
+#: panel.js:123
+msgid "Internal error: %1"
+msgstr "Internal error: %1"
+
+#: ui.json:commands.left
+msgid "Left"
+msgstr "Left"
+
+#: manifest.json:name
+msgid "LibreLogo"
+msgstr "LibreLogo"
+
+#: index.html:55
+msgid "Load an example…"
+msgstr "Load an example…"
+
+#: panel.js:464
+msgid "Loaded the document text."
+msgstr "Loaded the document text."
+
+#: panel.js:454
+msgid "Loaded the program from %1."
+msgstr "Loaded the program from %1."
+
+#: panel.js:464
+msgid "Loaded the selected text."
+msgstr "Loaded the selected text."
+
+#: ui.json:notebookbar.tab
+msgid "Logo"
+msgstr "Logo"
+
+#: index.html:34
+msgid "Logo language: commands are read in this language and in English"
+msgstr "Logo language: commands are read in this language and in English"
+
+#: panel.js:194
+msgid "No LibreLogo drawing in the document."
+msgstr "No LibreLogo drawing in the document."
+
+#: index.html:65
+msgid "OK"
+msgstr "OK"
+
+#: index.html:71
+msgid "Options"
+msgstr "Options"
+
+#: index.html:73
+msgid "Place it"
+msgstr "Place it"
+
+#: ui.json:notebookbar.group.logoProgram index.html:44
+msgid "Program"
+msgstr "Program"
+
+#: panel.js:478
+msgid "Program written to the document."
+msgstr "Program written to the document."
+
+#: index.html:48
+msgid "Recover the program embedded in an exported .svg file"
+msgstr "Recover the program embedded in an exported .svg file"
+
+#: index.html:80
+msgid "Remove the drawing from the document"
+msgstr "Remove the drawing from the document"
+
+#: ui.json:commands.right
+msgid "Right"
+msgstr "Right"
+
+#: panel.js:417
+msgid "Rosette"
+msgstr "Rosette"
+
+#: index.html:20
+msgid "Run"
+msgstr "Run"
+
+#: ui.json:commands.run
+msgid "Run Logo Program"
+msgstr "Run Logo Program"
+
+#: index.html:20
+msgid "Run the Logo program (Ctrl+Enter)"
+msgstr "Run the Logo program (Ctrl+Enter)"
+
+#: panel.js:261
+msgid "Running the document text."
+msgstr "Running the document text."
+
+#: panel.js:261
+msgid "Running the selected text."
+msgstr "Running the selected text."
+
+#: panel.js:393
+msgid "Saved %1"
+msgstr "Saved %1"
+
+#: index.html:79
+msgid "Show the turtle in the inserted drawing"
+msgstr "Show the turtle in the inserted drawing"
+
+#: panel.js:416
+msgid "Square spiral"
+msgstr "Square spiral"
+
+#: panel.js:415
+msgid "Star"
+msgstr "Star"
+
+#: ui.json:commands.stop index.html:21
+msgid "Stop"
+msgstr "Stop"
+
+#: index.html:21
+msgid "Stop the program"
+msgstr "Stop the program"
+
+#: panel.js:258
+msgid ""
+"The document is empty. Type a program in the editor or in the document."
+msgstr "The document is empty. Type a program in the editor or in the document."
+
+#: panel.js:473
+msgid "The editor is empty, so there is no program to write to the document."
+msgstr "The editor is empty, so there is no program to write to the document."
+
+#: index.html:47
+msgid "To document"
+msgstr "To document"
+
+#: panel.js:418
+msgid "Tree"
+msgstr "Tree"
+
+#: ui.json:notebookbar.group.logoTurtle
+msgid "Turtle"
+msgstr "Turtle"
+
+#: index.html:33
+msgid "Turtle canvas"
+msgstr "Turtle canvas"
+
+#: panel.js:96
+msgid "Using A4 page size: %1"
+msgstr "Using A4 page size: %1"
+
+#: index.html:47
+msgid ""
+"Write the editor's program into the document, over the selection or at the "
+"cursor"
+msgstr ""
+"Write the editor's program into the document, over the selection or at the "
+"cursor"
+
+#: index.html:76
+msgid "at the cursor, as an inline image"
+msgstr "at the cursor, as an inline image"
+
+#: index.html:75
+msgid "on the page where the turtle drew"
+msgstr "on the page where the turtle drew"

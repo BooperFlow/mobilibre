@@ -1,0 +1,282 @@
+/* -*- js-indent-level: 8 -*- */
+/*
+ * Copyright the Collabora Office contributors.
+ *
+ * SPDX-License-Identifier: MPL-2.0
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+/* The picture is 230px high, or lower in a low window, so the dialog fits with no scrolling. */
+#modal-dialog-latest-updates {
+	--latest-updates-media-height: clamp(
+		0px,
+		calc(var(--dialog-available-height) - 400px),
+		230px
+	);
+	/* The border follows the corners of the dialog. */
+	border-radius: var(--border-radius-large);
+	background: var(--color-background-lighter);
+}
+
+/* !important because the shared rule paints every dialog form with it. */
+#modal-dialog-latest-updates .jsdialog-container {
+	position: relative;
+	box-sizing: border-box;
+	width: 500px;
+	max-width: calc(100vw - 32px);
+	padding: 40px 24px 20px;
+	background: var(--color-background-lighter) !important;
+	border-radius: var(--border-radius-large);
+	font-family: var(--cool-font);
+	color: var(--color-main-text);
+}
+
+#modal-dialog-latest-updates .ui-dialog-titlebar {
+	position: static;
+	height: 0;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: transparent !important;
+}
+
+#modal-dialog-latest-updates .ui-dialog-title {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+#modal-dialog-latest-updates .ui-dialog-titlebar-close {
+	position: absolute;
+	top: 10px;
+	right: auto;
+	inset-inline-end: 10px;
+	width: var(--btn-size);
+	height: var(--btn-size);
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--border-radius);
+	background: transparent;
+}
+
+#modal-dialog-latest-updates .ui-dialog-titlebar-close:hover {
+	background-color: var(--color-background-hover);
+}
+
+/* The branding swaps in a white X on hover. On the light grey square it is drawn black. */
+html:not([data-theme='dark']) #modal-dialog-latest-updates .ui-dialog-titlebar-close:hover .ui-icon {
+	filter: brightness(0);
+}
+
+/* Lets the focus ring of a button show past the content. !important because
+   the shared rule for overflow-y has it. */
+#modal-dialog-latest-updates .ui-dialog-content {
+	padding: 0;
+	overflow: visible !important;
+}
+
+#modal-dialog-latest-updates .root-container {
+	overflow: visible;
+}
+
+#modal-dialog-latest-updates #info-modal-container {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-l);
+}
+
+/* The steps share one grid cell, so the page is as high as its highest step, plus some room
+   under the text of that step. */
+.latest-updates-page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	padding-block-end: var(--spacing-xl);
+}
+
+.latest-updates-step {
+	display: flex;
+	grid-area: 1 / 1;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+}
+
+.latest-updates-step:not(.latest-updates-current) {
+	visibility: hidden;
+}
+
+.latest-updates-media {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: var(--latest-updates-media-height);
+	overflow: hidden;
+}
+
+.latest-updates-media > img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+/* The preview is 16:9, or lower in a low window, so the dialog fits with no scrolling. */
+.latest-updates-intro-card {
+	--latest-updates-intro-color: rgb(var(--doc-type, 3, 105, 163));
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: 100%;
+	overflow: hidden;
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-large);
+	background: var(--color-background-lighter);
+	text-align: start;
+	cursor: pointer;
+}
+
+.latest-updates-intro-preview {
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	max-height: calc(var(--latest-updates-media-height) + 24px);
+	overflow: hidden;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.latest-updates-intro-preview > img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+
+.latest-updates-intro-row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	box-sizing: border-box;
+	height: 60px;
+	padding-inline: 14px var(--spacing-xl);
+}
+
+.latest-updates-intro-row > img {
+	width: 32px;
+	height: 32px;
+}
+
+.latest-updates-intro-texts {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--spacing-xs);
+	min-width: 0;
+	line-height: 1.25;
+}
+
+.latest-updates-intro-title {
+	font-size: var(--header-font-size);
+	font-weight: 600;
+}
+
+.latest-updates-intro-subtitle {
+	font-size: var(--default-font-size);
+	color: var(--color-text-light);
+}
+
+/* Two sides of a square, turned to an arrow that points to the end of the row. */
+.latest-updates-intro-chevron {
+	flex: none;
+	box-sizing: border-box;
+	width: 10px;
+	height: 10px;
+	margin-inline: 4px 8px;
+	border-block-start: 2px solid var(--color-text-light);
+	border-inline-end: 2px solid var(--color-text-light);
+	transform: rotate(45deg);
+}
+
+[dir='rtl'] .latest-updates-intro-chevron {
+	transform: rotate(-45deg);
+}
+
+.latest-updates-intro-card:hover,
+.latest-updates-intro-card:focus-visible {
+	border-color: var(--latest-updates-intro-color);
+	outline: none;
+}
+
+.latest-updates-intro-card:active {
+	box-shadow: inset 0 0 0 1px var(--latest-updates-intro-color);
+}
+
+.latest-updates-intro-card:hover .latest-updates-intro-row,
+.latest-updates-intro-card:focus-visible .latest-updates-intro-row {
+	background: var(--color-background-dark);
+}
+
+.latest-updates-intro-card:hover .latest-updates-intro-title,
+.latest-updates-intro-card:focus-visible .latest-updates-intro-title {
+	color: var(--latest-updates-intro-color);
+}
+
+.latest-updates-intro-card:hover .latest-updates-intro-chevron,
+.latest-updates-intro-card:focus-visible .latest-updates-intro-chevron {
+	border-color: var(--latest-updates-intro-color);
+}
+
+.latest-updates-title {
+	margin-top: var(--spacing-l);
+	font-size: 1.1875rem;
+	line-height: 1.3;
+}
+
+.latest-updates-subtitle {
+	margin-top: var(--spacing-m);
+	font-size: var(--default-font-size);
+	color: var(--color-text-light);
+}
+
+.latest-updates-text {
+	margin: var(--spacing-l) 0 0;
+	font-size: var(--medium-font-size);
+	line-height: 1.5;
+}
+
+.latest-updates-page a {
+	color: var(--color-primary);
+}
+
+#modal-dialog-latest-updates #latest-updates-footer {
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--spacing-m);
+}
+
+#modal-dialog-latest-updates #latest-updates-progress {
+	justify-self: start;
+}
+
+#modal-dialog-latest-updates #latest-updates-buttons,
+#modal-dialog-latest-updates #latest-updates-buttons .ui-button-box-right {
+	gap: var(--spacing-m);
+	margin: 0;
+}
+
+#modal-dialog-latest-updates .ui-pushbutton {
+	min-height: 32px;
+	margin: 0;
+	white-space: nowrap;
+}
+
+.latest-updates-presentation {
+	width: min(100%, calc(var(--latest-updates-media-height) * 16 / 9));
+	aspect-ratio: 16 / 9;
+}

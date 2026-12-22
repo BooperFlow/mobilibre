@@ -1,0 +1,505 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: coolwsd 25.04.7.3\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-08 15:27+0200\n"
+"PO-Revision-Date: 2026-12-12 23:16+0000\n"
+"Last-Translator: Matthaiks <kityn@users.noreply.hosted.weblate.org>\n"
+"Language-Team: Polish <https://hosted.weblate.org/projects/collabora-online/"
+"desktop-apps/collabora-office-macos-app/pl/>\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
+"|| n%100>=20) ? 1 : 2);\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
+
+msgctxt "1UK-8n-QPP.title"
+msgid "Customize Toolbar…"
+msgstr "Dostosuj pasek narzędzi…"
+
+#. Do not change the placeholder ProductName!
+msgctxt "1Xt-HY-uBw.title"
+msgid "ProductName"
+msgstr "ProductName"
+
+msgctxt "4J7-dP-txa.title"
+msgid "Enter Full Screen"
+msgstr "Wejdź w tryb pełnoekranowy"
+
+#. Do not change the placeholder ProductName!
+msgctxt "4sb-4s-VLi.title"
+msgid "Quit ProductName"
+msgstr "Zakończ ProductName"
+
+msgctxt "5QF-Oa-p0T.title"
+msgid "Edit"
+msgstr "Edycja"
+
+#. Do not change the placeholder ProductName!
+msgctxt "5kV-Vb-QxS.title"
+msgid "About ProductName"
+msgstr "Informacje o ProductName"
+
+msgctxt "6dh-zS-Vam.title"
+msgid "Redo"
+msgstr "Ponów"
+
+msgctxt "AYu-sK-qS6.title"
+msgid "Main Menu"
+msgstr "Menu główne"
+
+msgctxt "BOF-NM-1cW.title"
+msgid "Preferences…"
+msgstr "Preferencje…"
+
+msgctxt "Bw7-FT-i3A.title"
+msgid "Save As…"
+msgstr "Zapisz jako…"
+
+msgctxt "DVo-aG-piG.title"
+msgid "Close"
+msgstr "Zamknij"
+
+msgctxt "F2S-fz-NVQ.title"
+msgid "Help"
+msgstr "Pomoc"
+
+msgctxt "H8h-7b-M4v.title"
+msgid "View"
+msgstr "Widok"
+
+msgctxt "HyV-fh-RgO.title"
+msgid "View"
+msgstr "Widok"
+
+msgctxt "IAo-SY-fd9.title"
+msgid "Open…"
+msgstr "Otwórz…"
+
+msgctxt "KaW-ft-85H.title"
+msgid "Revert to Saved"
+msgstr "Wróć do zapisanego"
+
+msgctxt "Kd2-mp-pUS.title"
+msgid "Show All"
+msgstr "Pokaż wszystko"
+
+msgctxt "LE2-aR-0XJ.title"
+msgid "Bring All to Front"
+msgstr "Przenieś wszystko na przód"
+
+msgctxt "NMo-om-nkz.title"
+msgid "Services"
+msgstr "Usługi"
+
+msgctxt "OY7-WF-poV.title"
+msgid "Minimize"
+msgstr "Minimalizuj"
+
+#. Do not change the placeholder ProductName!
+msgctxt "Olw-nP-bQN.title"
+msgid "Hide ProductName"
+msgstr "Ukryj ProductName"
+
+msgctxt "R4o-n2-Eq4.title"
+msgid "Zoom"
+msgstr "Powiększenie"
+
+msgctxt "Td7-aD-5lo.title"
+msgid "Window"
+msgstr "Okno"
+
+msgctxt "Vdr-fp-XzO.title"
+msgid "Hide Others"
+msgstr "Ukryj inne"
+
+msgctxt "W48-6f-4Dl.title"
+msgid "Edit"
+msgstr "Edycja"
+
+msgctxt "Was-JA-tGl.title"
+msgid "New"
+msgstr "Nowy"
+
+msgctxt "WeT-3V-zwk.title"
+msgid "Paste and Match Style"
+msgstr "Wklej i dopasuj styl"
+
+msgctxt "aTl-1u-JFS.title"
+msgid "Print…"
+msgstr "Drukuj…"
+
+msgctxt "aUF-d1-5bR.title"
+msgid "Window"
+msgstr "Okno"
+
+msgctxt "bib-Uj-vzu.title"
+msgid "File"
+msgstr "Plik"
+
+msgctxt "dMs-cI-mzQ.title"
+msgid "File"
+msgstr "Plik"
+
+msgctxt "dRJ-4n-Yzg.title"
+msgid "Undo"
+msgstr "Cofnij"
+
+msgctxt "gVA-U4-sdL.title"
+msgid "Paste"
+msgstr "Wklej"
+
+msgctxt "hz9-B4-Xy5.title"
+msgid "Services"
+msgstr "Usługi"
+
+msgctxt "kIP-vf-haE.title"
+msgid "Show Sidebar"
+msgstr "Pokaż panel boczny"
+
+msgctxt "oas-Oc-fiZ.title"
+msgid "Open Recent"
+msgstr "Otwórz ostatni"
+
+msgctxt "pxx-59-PXV.title"
+msgid "Save…"
+msgstr "Zapisz…"
+
+msgctxt "qIS-W8-SiK.title"
+msgid "Page Setup…"
+msgstr "Ustawienia strony…"
+
+msgctxt "snW-S8-Cw5.title"
+msgid "Show Toolbar"
+msgstr "Pokaż pasek narzędzi"
+
+msgctxt "tXI-mr-wws.title"
+msgid "Open Recent"
+msgstr "Otwórz ostatni"
+
+#. Do not change the placeholder ProductName!
+msgctxt "uQy-DD-JDr.title"
+msgid "ProductName"
+msgstr "ProductName"
+
+msgctxt "uRl-iY-unG.title"
+msgid "Cut"
+msgstr "Wytnij"
+
+msgctxt "vFu-3Y-2xa.title"
+msgid "Window"
+msgstr "Okno"
+
+msgctxt "vNY-rz-j42.title"
+msgid "Clear Menu"
+msgstr "Wyczyść menu"
+
+msgctxt "wpr-3q-Mcd.title"
+msgid "Help"
+msgstr "Pomoc"
+
+msgctxt "x3v-GG-iWU.title"
+msgid "Copy"
+msgstr "Kopiuj"
+
+#. Window title of a further view of an open document; %1$@ is the document's name, %2$d the number of the view
+#, objc-format
+msgid "%1$@ (view %2$d)"
+msgstr "%1$@ (widok %2$d)"
+
+#. Alert when a download from a cloud account window fails; %1$@ is the file name, %2$@ the reason macOS gives
+#, objc-format
+msgid "%1$@ could not be downloaded. %2$@"
+msgstr "Nie udało się pobrać elementu %1$@.%2$@"
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"%1$@ does not allow editing in %2$@, so the document is open in the server's "
+"own editor. To edit documents from %1$@ in %2$@, ask the server's "
+"administrator to allow that (client_document_loading.enable in coolwsd.xml)."
+msgstr ""
+"%1$@ nie zezwala na edycję w %2$@, dlatego dokument jest otwarty w edytorze "
+"dostępnym na serwerze. Aby móc edytować dokumenty z %1$@ w %2$@, należy "
+"poprosić administratora serwera o włączenie tej opcji (parametr "
+"client_document_loading.enable w pliku coolwsd.xml)."
+
+#. Alert when a cloud account's address redirects elsewhere; %1$@ is the account's address, %2$@ the address it redirected to
+#, objc-format
+msgid "%1$@ redirected to %2$@, so the account was not opened."
+msgstr ""
+"Nastąpiło przekierowanie z %1$@ na %2$@, dlatego konto nie zostało założone."
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"%1$@ runs a version of Collabora Office for Web that does not support editing in "
+"%2$@, so the document is open in the server's own editor."
+msgstr ""
+"%1$@ korzysta z wersji programu Collabora Office for Web, która nie obsługuje edycji "
+"w %2$@, dlatego dokument został otwarty w edytorze dostępnym na serwerze."
+
+#. Text of the dialog that asks for a login; %@ is the server's host name
+#, objc-format
+msgid "%@ asks for a user name and password."
+msgstr "%@ prosi o nazwę użytkownika i hasło."
+
+#. Title of the alert when a cloud account's address redirects elsewhere
+msgid "Account not opened"
+msgstr "Konto nie zostało otwarte"
+
+#. Title of the alert when a cloud account window does not open an address in the browser
+msgid "Address not opened"
+msgstr "Adres nie został otwarty"
+
+#. Folder access panel button
+msgid "Allow Access"
+msgstr "Zezwól na dostęp"
+
+#. Button of the dialog that asks for a login
+msgid "Cancel"
+msgstr "Anuluj"
+
+#. Title of the page shown instead of a document that could not be opened from a server
+msgid "Cannot open remote document"
+msgstr "Nie można otworzyć zdalnego dokumentu"
+
+#. Title of the alert when the editor closed before its changes reached the server
+msgid "Changes not saved"
+msgstr "Zmiany nie zostały zapisane"
+
+#. The button that hides the notice that says why the server's own editor is shown
+msgid "Close"
+msgstr "Zamknij"
+
+#. Alert when a frame from another site asks a cloud account window for a new window; %@ is the account's address
+#, objc-format
+msgid "Content from another site, shown on %@, asked to open a window."
+msgstr "Treść z innej witryny, wyświetlona w %@, zażądała otwarcia okna."
+
+#. %@ is the server's address
+#, objc-format
+msgid "Could not open the document from %@."
+msgstr "Nie udało się otworzyć dokumentu z %@."
+
+#. %@ is an error message
+#, objc-format
+msgid "Details: %@"
+msgstr "Szczegóły: %@"
+
+#. Title of the alert when a cloud account window does not open a document in its editor frame
+msgid "Document not opened"
+msgstr "Dokument nie został otwarty"
+
+#. Button under the notice that says why the server's own editor is shown
+msgid "Don't show again"
+msgstr "Nie pokazuj ponownie"
+
+#. Title of the alert when a download from a cloud account window fails
+msgid "Download failed"
+msgstr "Pobieranie nie powiodło się"
+
+#. Title of the alert when a cloud account window refuses a download from another site
+msgid "Download not saved"
+msgstr "Pobieranie nie zostało zapisane"
+
+#. Shown over a new cloud account window that only downloads a file; %@ is the file name
+#, objc-format
+msgid "Downloading %@..."
+msgstr "Pobieranie %@..."
+
+#. Help menu
+msgid "Forum"
+msgstr "Forum"
+
+#. Help menu
+msgid "Keyboard Shortcuts"
+msgstr "Skróty klawiszowe"
+
+#. Help menu
+msgid "Latest Updates"
+msgstr "Najnowsze aktualizacje"
+
+#. About panel
+msgid "License Information"
+msgstr "Informacje o licencji"
+
+#. Toolbar button that opens a new document
+msgid "New"
+msgstr "Nowy"
+
+#. In the dialog that asks for a login over http
+msgid "Not secure: the connection is not encrypted."
+msgstr "Niezabezpieczone: połączenie nie jest szyfrowane."
+
+#. Title of the alert when the user closes the sign-in window of a cloud account
+msgid "Not signed in"
+msgstr "Nie zalogowano"
+
+#. Button of the dialog that asks for a login
+msgid "OK"
+msgstr "OK"
+
+#. Alert when a cloud account window refuses a download from another site; %@ is the account's address
+#, objc-format
+msgid ""
+"Only downloads from %@ and its COOL server are saved. This one came from "
+"another site."
+msgstr ""
+"Zapisywane są tylko pobrania z %@ oraz jego serwera COOL. Ten plik pochodzi "
+"z innej witryny."
+
+#. Alert when a cloud account window does not open an address; %@ is its scheme, such as mailto
+#, objc-format
+msgid "Only web addresses open in the browser. This one starts with \"%@:\"."
+msgstr ""
+"W przeglądarce otwierają się tylko adresy internetowe. Ten zaczyna się od "
+"„%@:”."
+
+#. Field in the dialog that asks for a login
+msgid "Password"
+msgstr "Hasło"
+
+#. Accessible name of the card that appears while the pointer rests on a document tab, read by screen readers and not shown on screen; %@ is the document's name
+#, objc-format
+msgid "Preview of %@"
+msgstr "Podgląd %@"
+
+#. Help menu
+msgid "Report an Issue"
+msgstr "Zgłoś problem"
+
+#. Button that saves the document on this computer
+msgid "Save Locally..."
+msgstr "Zapisz lokalnie..."
+
+#. Help menu
+msgid "Show Tour"
+msgstr "Pokaż przewodnik"
+
+#. Title of the window for a sign-in at another site; %@ is the site's host name
+#, objc-format
+msgid "Sign in - %@"
+msgstr "Zaloguj się - %@"
+
+#. Shown over a cloud account window while it waits for a login; %@ is the server's host name
+#, objc-format
+msgid "Signing in to %@..."
+msgstr "Logowanie do %@..."
+
+#. Error when the template of a new document is missing from the app
+msgid "Template not found."
+msgstr "Nie znaleziono szablonu."
+
+#. Used when the account's address cannot be read, in an alert of the account window
+msgid "The account address"
+msgstr "Adres konta"
+
+#. Alert when the editor closed before its changes reached the server
+msgid ""
+"The document closed before your latest changes could reach the server. They "
+"are still here. Save them on this computer, then upload the file to the "
+"server."
+msgstr ""
+"Dokument został zamknięty, zanim najnowsze wprowadzone przez Ciebie zmiany "
+"zdążyły dotrzeć na serwer. Zmiany te nadal tu są. Zapisz je na tym "
+"komputerze, a następnie prześlij plik na serwer."
+
+#. Alert when a cloud account window does not open a document; %@ is the account's address
+#, objc-format
+msgid "The document from %@ was not opened."
+msgstr "Dokument z %@ nie został otwarty."
+
+#. Alert when CODA's editor in a cloud account window asks for a new window; %@ is the account's address
+#, objc-format
+msgid ""
+"The editor asked to open a window, which a document from %@ cannot open yet."
+msgstr ""
+"Edytor poprosił o otwarcie okna, czego dokument typu %@ nie potrafi jeszcze "
+"zrobić."
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid "The editor frame loaded a page from another site."
+msgstr "Ramka edytora wczytała stronę z innej witryny."
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid "The editor frame went to another site before CODA's editor could start."
+msgstr ""
+"Ramka edytora przeszła do innej witryny, zanim edytor programu CODA zdążył "
+"się uruchomić."
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid ""
+"The editor frame went to another site before the server's editor could start."
+msgstr ""
+"Ramka edytora przeszła do innej witryny, zanim edytor po stronie serwera "
+"zdążył się uruchomić."
+
+#. Stands in for the name of a server that has no host name, in the notices that say why the server's own editor is shown
+msgid "The server"
+msgstr "Serwer"
+
+#. Alert when the user cancels a sign-in before the cloud account opens; %@ is the account's address
+#, objc-format
+msgid "The sign-in to %@ was cancelled, so the account was not opened."
+msgstr "Logowanie do %@ zostało anulowane, więc konto nie zostało otwarte."
+
+#. Alert when the user closes a sign-in window after the cloud account opened; %@ is the account's address
+#, objc-format
+msgid "The sign-in to %@ was cancelled."
+msgstr "Logowanie do %@ zostało anulowane."
+
+#. Folder access panel for the files a document links to
+#, objc-format
+msgid ""
+"This document links to files the app may not read yet: %@. Choose the folder "
+"that holds them."
+msgstr ""
+"Ten dokument zawiera odwołania do plików, których aplikacja może jeszcze nie "
+"obsługiwać: %@. Wybierz folder, w którym się one znajdują."
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"This version of %2$@ is too old to edit documents from %1$@, so the document "
+"is open in the server's own editor. To edit documents from %1$@ in %2$@, "
+"update your copy of %2$@."
+msgstr ""
+"Ta wersja programu %2$@ jest zbyt stara, aby edytować dokumenty pochodzące z "
+"%1$@, dlatego dokument został otwarty w edytorze dostępnym na serwerze. Aby "
+"edytować dokumenty z %1$@ za pomocą programu %2$@, zaktualizuj posiadaną "
+"przez siebie wersję %2$@."
+
+#. Internal error when a document is not of the app's own kind
+msgid "Unexpected document class"
+msgstr "Nieoczekiwana klasa dokumentu"
+
+#. File name of a document that has not been saved yet; it has to be valid as a file name
+msgid "Untitled"
+msgstr "Bez tytułu"
+
+#. Help menu
+msgid "User Manual"
+msgstr "Instrukcja obsługi"
+
+#. Field in the dialog that asks for a login
+msgid "User name"
+msgstr "Nazwa użytkownika"
+
+#. About panel
+msgid "View source revision"
+msgstr "Wyświetl wersję źródłową"
+
+#. Title of the alert when a cloud account window refuses a new window
+msgid "Window not opened"
+msgstr "Okno nie zostało otwarte"
+
+#. Name offered in the save panel for a file an extension made, when it has no name
+msgid "file"
+msgstr "plik"
+
+#. Stands in for the address of a server that has none, in the message that a document could not be opened from it
+msgid "the Collabora Office for Web server"
+msgstr "serwer Collabora Office for Web"

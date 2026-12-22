@@ -1,0 +1,139 @@
+The file plugin protocol, version 1.
+
+coolwsd runs the file plugin, with experimental_features only, as a separate program for each
+command, with the command and its parameters as arguments. The program is
+storage.wopi.file_plugin.path, or the coolwsd-file-plugin installed next to coolwsd.
+
+Every command:
+- Exit status 0 is success, 77 (EX_NOPERM in sysexits.h) refuses the user, and anything else is
+  a failure. A failure stops the load or the upload.
+- A run longer than storage.wopi.file_plugin.timeout_secs is killed and has failed.
+- The run ends when standard output closes, so a process that the program leaves running with
+  standard output open keeps the run going. The program closes standard output only by exiting.
+  The processes that the program starts in its process group are killed when the run ends.
+- Standard input is empty.
+- WOPI_ACCESS_TOKEN in the environment is the WOPI access token of the user, or empty.
+- FILE_PLUGIN_CREDENTIAL in the environment is the user's credential, or empty.
+- "in", "join" and "out" may print credential=CREDENTIAL, which replaces the user's credential
+  when the command exits with 0. With 77, the line signin=again makes the user sign in again.
+- Output is lines of "key=value". A line may end in "\r\n". Unknown keys are ignored. A key
+  other than "protocol" that is printed more than once makes the run a failure.
+
+Compatibility:
+- A new parameter is passed in an environment variable, never as a new argument.
+- A new command is run only when the program lists it in its answer to "version".
+- A change that an existing program cannot ignore raises the protocol version. A program may
+  speak several versions.
+
+version
+
+    Run before any other command, and again only after the program file changes.
+    Prints:
+        protocol=1
+        commands=<command> <command> ...
+        [extensions=<extension> <extension> ...]
+    protocol: a protocol version that the program speaks, one line for each. coolwsd uses no
+    program that does not print 1.
+    commands: the commands that the program handles. "join", "in" and "out" are required.
+    extensions: the extensions, lower-case letters and digits without the dot, of documents that
+    only the program can open, such as "tdf". Read once, when coolwsd starts.
+
+in SOURCE TARGET
+
+    Run after WOPI GetFile, before the kit loads the document.
+    SOURCE: the document as storage has it.
+    TARGET: where to write the document for the kit. Without it, the run has failed.
+
+out SOURCE TARGET NAME [ORIGINAL]
+
+    Run before every upload: PutFile, PutRelativeFile and RenameFile.
+    SOURCE: the document as the kit saved it.
+    TARGET: where to write the document for storage. Without it, the run has failed.
+    NAME: the file name that the upload gives the document in storage.
+    ORIGINAL: the document as storage has it, for example to encrypt TARGET the same way. Missing
+    when coolwsd has none.
+
+join SOURCE
+
+    Run before a user joins a document that another user opened. "in" decides for the user who
+    opens it. Run again for every user of the document after a change of its security label is
+    stored: a refused user loses their view, one who may only read can no longer write, and a run
+    that fails closes the view.
+    SOURCE: the document as storage has it.
+    Prints:
+        [readonly=true|false]
+    readonly: with true, the user may read the document and not change it. Any other value than
+    true or false is a failure.
+
+name NAME
+
+    Optional. Run when a user opens the document, for no particular user: WOPI_ACCESS_TOKEN is
+    empty, and 77 is a failure.
+    NAME: the file name of the document in storage.
+    Prints:
+        filename=NEW
+    NEW: a plain file name, which the document has everywhere but in storage. Without the line,
+    or without the command, the name stays NAME.
+
+label NAME OLD NEW
+
+    Optional. Run for the user who changes the security label inside the document. A new label
+    from the label dialog waits for the run: 0 applies it, and 77 or a failure leaves the
+    document as it was and tells the user. A removal, an undo or a redo is in the document
+    already when the command runs, so for those coolwsd only logs the exit status, and the change
+    and the save that follows it go on. The run is killed when the document closes.
+    NAME: the file name of the document in storage.
+    OLD: the classification of the label before the change, empty when the document had none.
+    NEW: the classification of the label after the change, empty when it was removed.
+    COOL_SECURITY_LABEL_ACTION in the environment: "applied", "changed" or "removed".
+    COOL_SECURITY_LABEL_OLD_MARKING and COOL_SECURITY_LABEL_MARKING in the environment: the
+    marking of the label before and after the change.
+    COOL_SECURITY_LABEL_OLD and COOL_SECURITY_LABEL_NEW in the environment: the label before and
+    after the change, as a JSON object with its classification and its categories, each with its
+    name and values, in any key order:
+        {"classification":"SECRET","categories":[{"tagName":"Releasable To","values":["GBR"]}]}
+    No label gives {}. The object may get more keys, which a plugin should ignore when it does
+    not know them. The variable is empty when the editor did not send the label, which is not
+    the same as no label.
+
+signin start REDIRECT
+
+    Optional, listed in "commands" as "signin". With it, a session that comes through a WebSocket
+    signs in before "in" or "join" runs for it, and other sessions, such as previews, run with an
+    empty FILE_PLUGIN_CREDENTIAL. Run when such a session opens, and again after a sign-in did
+    not succeed, at most 5 times for a session. 77 or a failure of "signin start" ends the
+    session. After 77 or a failure of "signin finish" the user starts again.
+    Run also after "out" exits 77 with "signin=again", for the user to sign in again over the
+    loaded document. 77 or a failure of "signin start" then fails the upload and keeps the session.
+    The sign-in window gives its answer to the document that opened it. A
+    Cross-Origin-Opener-Policy of same-origin, on the page of the WOPI host or at the identity
+    provider, parts the two, and no sign-in succeeds.
+    REDIRECT: where the identity provider sends the sign-in window back, /cool/signin/callback
+    at the address that the client reached coolwsd by. The identity provider has to allow it.
+    In the environment:
+        SIGNIN_STATE: the state parameter to give the identity provider.
+        WOPI_USER_ID: the UserId that CheckFileInfo gave for the user.
+        WOPI_BASE_FILE_NAME: the BaseFileName that CheckFileInfo gave.
+    Prints:
+        url=URL
+        pending=PENDING
+    or:
+        signin=none
+    URL: the identity provider's sign-in address, without a space, which the client opens in a
+    separate window.
+    PENDING: data for "signin finish", such as the PKCE verifier.
+    signin=none: the document needs no sign-in. The session goes on with an empty
+    FILE_PLUGIN_CREDENTIAL.
+
+signin finish
+
+    Run when the client sends what the sign-in window came back to REDIRECT with, and its state
+    is SIGNIN_STATE.
+    In the environment:
+        SIGNIN_PENDING: PENDING from "signin start".
+        SIGNIN_CALLBACK: the query string that the window came back with, as received, without
+        the "?".
+        WOPI_USER_ID: the UserId that CheckFileInfo gave for the user.
+    Prints:
+        credential=CREDENTIAL
+    Exits with 77 to refuse the user who signed in.

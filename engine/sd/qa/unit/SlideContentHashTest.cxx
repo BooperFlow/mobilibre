@@ -1,0 +1,847 @@
+/* -*- Mode: C++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4; fill-column: 100 -*- */
+/*
+ * Copyright the Collabora Office contributors.
+ *
+ * SPDX-License-Identifier: MPL-2.0
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+
+#include "slidedecktest.hxx"
+
+#include <algorithm>
+#include <memory>
+#include <set>
+#include <vector>
+
+#include <com/sun/star/awt/FontWeight.hpp>
+#include <com/sun/star/awt/Point.hpp>
+#include <com/sun/star/awt/Size.hpp>
+#include <com/sun/star/beans/XPropertySet.hpp>
+#include <com/sun/star/beans/XPropertyState.hpp>
+#include <com/sun/star/container/XNameAccess.hpp>
+#include <com/sun/star/container/XNamed.hpp>
+#include <com/sun/star/drawing/XDrawPageDuplicator.hpp>
+#include <com/sun/star/drawing/FillStyle.hpp>
+#include <com/sun/star/drawing/XDrawPages.hpp>
+#include <com/sun/star/drawing/XDrawPagesSupplier.hpp>
+#include <com/sun/star/drawing/XMasterPageTarget.hpp>
+#include <com/sun/star/drawing/XMasterPagesSupplier.hpp>
+#include <com/sun/star/drawing/XShapes.hpp>
+#include <com/sun/star/frame/XStorable.hpp>
+#include <com/sun/star/graphic/XGraphic.hpp>
+#include <com/sun/star/lang/IllegalArgumentException.hpp>
+#include <com/sun/star/lang/XMultiServiceFactory.hpp>
+#include <com/sun/star/office/XAnnotation.hpp>
+#include <com/sun/star/office/XAnnotationAccess.hpp>
+#include <com/sun/star/presentation/XPresentationPage.hpp>
+#include <com/sun/star/style/XStyleFamiliesSupplier.hpp>
+#include <com/sun/star/table/XTable.hpp>
+#include <com/sun/star/table/XTableColumns.hpp>
+#include <com/sun/star/text/ControlCharacter.hpp>
+#include <com/sun/star/text/XText.hpp>
+#include <com/sun/star/text/XTextColumns.hpp>
+#include <com/sun/star/text/XTextCursor.hpp>
+#include <comphelper/processfactory.hxx>
+#include <comphelper/propertyvalue.hxx>
+#include <comphelper/scopeguard.hxx>
+#include <sfx2/kit/helper.hxx>
+#include <sfx2/viewsh.hxx>
+#include <unotools/tempfile.hxx>
+#include <vcl/bitmap.hxx>
+#include <vcl/graph.hxx>
+
+#include <DrawDocShell.hxx>
+#include <SlideContentHash.hxx>
+#include <SlideLinkManager.hxx>
+#include <View.hxx>
+#include <ViewShell.hxx>
+#include <drawdoc.hxx>
+#include <unomodel.hxx>
+
+using namespace css;
+using namespace ::cpo;
+
+namespace
+{
+/// A text of the shape of a content hash that the content of no slide gives.
+constexpr OUString gGivenHash
+    = u"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"_ustr;
+
+/// Tests the content hash a slide reports, which says whether a copy of the slide in another
+/// document still holds what the slide holds.
+class SlideContentHashTest : public SlideDeckTest
+{
+protected:
+    /// Loads a new presentation of four slides. Each slide holds one box with a text and a fill
+    /// colour of its own, and the slides use two master pages in turn.
+    void createDeck();
+    /// Adds a box with the text rText and the fill colour nFillColor to xPage.
+    void addBox(const uno::Reference<drawing::XDrawPage>& xPage, const OUString& rText,
+                sal_Int32 nFillColor)
+    {
+        addTextBox(xPage, awt::Point(2000, 2000), awt::Size(8000, 4000), rText, nFillColor);
+    }
+    /// Adds a table of two columns that stands in a placeholder to xPage.
+    uno::Reference<table::XTable>
+    addPlaceholderTable(const uno::Reference<drawing::XDrawPage>& xPage)
+    {
+        uno::Reference<drawing::XShape> xTableShape(
+            uno::Reference<lang::XMultiServiceFactory>(mxComponent, uno::UNO_QUERY_THROW)
+                ->createInstance(u"com.sun.star.presentation.TableShape"_ustr),
+            uno::UNO_QUERY_THROW);
+        uno::Reference<drawing::XShapes>(xPage, uno::UNO_QUERY_THROW)->add(xTableShape);
+        uno::Reference<table::XTable> xTable;
+        uno::Reference<beans::XPropertySet>(xTableShape, uno::UNO_QUERY_THROW)
+            ->getPropertyValue(u"Model"_ustr)
+            >>= xTable;
+        CPPUNIT_ASSERT(xTable.is());
+        xTable->getColumns()->insertByIndex(1, 1);
+        return xTable;
+    }
+    /// The content hash of each slide as it is now.
+    std::vector<OUString> getHashes();
+    /// The content hash that each slide holds.
+    std::vector<OUString> getHeldHashes();
+    /// Saves the loaded presentation, then writes its slides rPages to a new file, the way a
+    /// source writes its slides out for another document, and returns the URL of the file. No
+    /// page stands for every slide.
+    OUString exportSlides(const std::vector<sal_Int32>& rPages = {});
+    /// Saves the presentation to a new file and loads that file in its place.
+    void saveAndLoad();
+    /// Asserts that the hashes differ from rBefore at the slides rChanged and nowhere else.
+    void assertChanged(const std::vector<OUString>& rBefore, const std::set<size_t>& rChanged);
+};
+
+void SlideContentHashTest::createDeck()
+{
+    newPresentation();
+
+    uno::Reference<drawing::XDrawPages> xMasters = getMasters();
+    xMasters->insertNewByIndex(0);
+    for (sal_Int32 nMaster = 0; nMaster < 2; ++nMaster)
+        addBox(getPage(xMasters, nMaster), "Design " + OUString::number(nMaster + 1),
+               0x808080 + nMaster);
+
+    uno::Reference<drawing::XDrawPages> xSlides = getSlides();
+    while (xSlides->getCount() < 4)
+        xSlides->insertNewByIndex(xSlides->getCount() - 1);
+    for (sal_Int32 nSlide = 0; nSlide < 4; ++nSlide)
+    {
+        const uno::Reference<drawing::XDrawPage> xSlide = getPage(xSlides, nSlide);
+        uno::Reference<drawing::XMasterPageTarget>(xSlide, uno::UNO_QUERY_THROW)
+            ->setMasterPage(getPage(xMasters, nSlide % 2));
+        addBox(xSlide, "Slide " + OUString::number(nSlide + 1), 0x102030 * (nSlide + 1));
+    }
+}
+
+void SlideContentHashTest::saveAndLoad()
+{
+    const OUString aUrl = newFile();
+    storePresentation(aUrl);
+    loadPresentation(aUrl);
+}
+
+OUString SlideContentHashTest::exportSlides(const std::vector<sal_Int32>& rPages)
+{
+    // A slide holds the hash of what it held when the presentation was last written.
+    storePresentation(newFile());
+    const OUString aUrl = newFile();
+    CPPUNIT_ASSERT(getDocument().exportPages(rPages, aUrl));
+    return aUrl;
+}
+
+std::vector<OUString> SlideContentHashTest::getHeldHashes()
+{
+    std::vector<OUString> aHashes;
+    uno::Reference<drawing::XDrawPages> xSlides = getSlides();
+    for (sal_Int32 nSlide = 0; nSlide < xSlides->getCount(); ++nSlide)
+    {
+        OUString aHash;
+        uno::Reference<beans::XPropertySet>(getPage(xSlides, nSlide), uno::UNO_QUERY_THROW)
+            ->getPropertyValue(u"ContentHash"_ustr)
+            >>= aHash;
+        aHashes.push_back(aHash);
+    }
+    return aHashes;
+}
+
+std::vector<OUString> SlideContentHashTest::getHashes()
+{
+    SdDrawDocument* pDoc = getDocument().GetDoc();
+    std::vector<OUString> aHashes;
+    for (const sd::SlideContentHash& rSlide : sd::ComputeSlideContentHashes(*pDoc))
+        aHashes.push_back(rSlide.maHash);
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(pDoc->GetSdPageCount(PageKind::Standard)),
+                         aHashes.size());
+    for (const OUString& rHash : aHashes)
+        CPPUNIT_ASSERT_EQUAL(sal_Int32(64), rHash.getLength());
+    return aHashes;
+}
+
+void SlideContentHashTest::assertChanged(const std::vector<OUString>& rBefore,
+                                         const std::set<size_t>& rChanged)
+{
+    const std::vector<OUString> aNow = getHashes();
+    CPPUNIT_ASSERT_EQUAL(rBefore.size(), aNow.size());
+    for (size_t nSlide = 0; nSlide < aNow.size(); ++nSlide)
+    {
+        const std::string aMessage = "slide " + std::to_string(nSlide);
+        if (rChanged.contains(nSlide))
+            CPPUNIT_ASSERT_MESSAGE(aMessage, rBefore[nSlide] != aNow[nSlide]);
+        else
+            CPPUNIT_ASSERT_EQUAL_MESSAGE(aMessage, rBefore[nSlide], aNow[nSlide]);
+    }
+}
+
+// Slides of different content hash differently, and a document that was saved and read again
+// reports the hashes it reported before
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testHashSurvivesSaveAndLoad)
+{
+    // The deck is read from a file twice first. A document that was never saved writes some
+    // defaults another way, and a master page that was made with no placeholders gets them at
+    // the first read and their size at the second.
+    createDeck();
+    saveAndLoad();
+    saveAndLoad();
+    const std::vector<OUString> aHashes = getHashes();
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(4),
+                         std::set<OUString>(aHashes.begin(), aHashes.end()).size());
+
+    saveAndLoad();
+    assertChanged(aHashes, {});
+}
+
+// A presentation of a format that keeps no slide identifiers is read again, and each slide
+// reports the hash it reported before
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testHashSurvivesReadingPptxAgain)
+{
+    const OUString aUrl
+        = m_directories.getURLFromSrc(u"/sd/qa/unit/data/pptx/", u"slide-section-test.pptx");
+    loadPresentation(aUrl);
+    const std::vector<OUString> aHashes = getHashes();
+    CPPUNIT_ASSERT(aHashes.size() > 1);
+
+    loadPresentation(aUrl);
+    assertChanged(aHashes, {});
+}
+
+// A changed text changes the hash of its slide alone
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testTextChangeChangesOneSlide)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    setBoxText(getPage(getSlides(), 2), u"Slide 3, revised"_ustr);
+    assertChanged(aHashes, { 2 });
+}
+
+// The notes of a slide are part of what the slide holds: a changed note changes the hash of its
+// slide alone
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testNotesChangeChangesOneSlide)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    uno::Reference<presentation::XPresentationPage> xSlide(getPage(getSlides(), 1),
+                                                           uno::UNO_QUERY_THROW);
+    uno::Reference<text::XText>(
+        findLastShape(xSlide->getNotesPage(), u"com.sun.star.presentation.NotesShape"),
+        uno::UNO_QUERY_THROW)
+        ->setString(u"A note for the presenter"_ustr);
+    assertChanged(aHashes, { 1 });
+}
+
+// A copy of a slide takes no comment along, so a comment leaves the hash of its slide as it is
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testCommentLeavesHash)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    uno::Reference<office::XAnnotationAccess> xComments(getPage(getSlides(), 0),
+                                                        uno::UNO_QUERY_THROW);
+    uno::Reference<office::XAnnotation> xComment = xComments->createAndInsertAnnotation();
+    xComment->getTextRange()->setString(u"A comment"_ustr);
+    assertChanged(aHashes, {});
+}
+
+// The columns a text is set in are part of what the slide holds
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testTextColumnsChangeChangesOneSlide)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    uno::Reference<text::XTextColumns> xColumns(
+        comphelper::getProcessServiceFactory()->createInstance(
+            u"com.sun.star.text.TextColumns"_ustr),
+        uno::UNO_QUERY_THROW);
+    xColumns->setColumnCount(2);
+    uno::Reference<beans::XPropertySet>(
+        findLastShape(getPage(getSlides(), 2), u"com.sun.star.drawing.RectangleShape"),
+        uno::UNO_QUERY_THROW)
+        ->setPropertyValue(u"TextColumns"_ustr, uno::Any(xColumns));
+    assertChanged(aHashes, { 2 });
+}
+
+// A shape with a look of its own on one slide leaves the later slides as they are. Its style
+// takes a generated name before the styles of the later slides, which moves their names on.
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testNewStyleOnEarlierSlideLeavesLaterSlides)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    addBox(getPage(getSlides(), 0), u"A new box"_ustr, 0xABCDEF);
+    assertChanged(aHashes, { 0 });
+}
+
+// A slide keeps its hash when it moves to another position and when it is given another name
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testPositionAndNameLeaveHash)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    uno::Reference<container::XNamed>(getSlides()->getByIndex(3), uno::UNO_QUERY_THROW)
+        ->setName(u"Closing"_ustr);
+    assertChanged(aHashes, {});
+
+    // The first slide goes, which moves every other slide one position up.
+    uno::Reference<drawing::XDrawPages> xSlides = getSlides();
+    xSlides->remove(getPage(xSlides, 0));
+    const std::vector<OUString> aMoved = getHashes();
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(3), aMoved.size());
+    for (size_t nSlide = 0; nSlide < aMoved.size(); ++nSlide)
+        CPPUNIT_ASSERT_EQUAL_MESSAGE("slide " + std::to_string(nSlide), aHashes[nSlide + 1],
+                                     aMoved[nSlide]);
+}
+
+// A changed master page changes the hash of every slide that uses it, and of no other slide
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testMasterPageChangeChangesItsSlides)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    setBoxText(getPage(getMasters(), 1), u"Design 2, revised"_ustr);
+    assertChanged(aHashes, { 1, 3 });
+}
+
+// An image counts by its content: another image in its place changes the hash of its slide
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testImageChangeChangesOneSlide)
+{
+    createDeck();
+    uno::Reference<drawing::XShape> xImage(
+        uno::Reference<lang::XMultiServiceFactory>(mxComponent, uno::UNO_QUERY_THROW)
+            ->createInstance(u"com.sun.star.drawing.GraphicObjectShape"_ustr),
+        uno::UNO_QUERY_THROW);
+    uno::Reference<drawing::XShapes>(getPage(getSlides(), 1), uno::UNO_QUERY_THROW)->add(xImage);
+    xImage->setSize(awt::Size(4000, 3000));
+
+    const auto setImageColor = [&xImage](const Color& rColor)
+    {
+        Bitmap aBitmap(Size(16, 16), vcl::PixelFormat::N24_BPP);
+        aBitmap.Erase(rColor);
+        uno::Reference<beans::XPropertySet>(xImage, uno::UNO_QUERY_THROW)
+            ->setPropertyValue(u"Graphic"_ustr, uno::Any(Graphic(aBitmap).GetXGraphic()));
+    };
+    setImageColor(COL_RED);
+    const std::vector<OUString> aHashes = getHashes();
+
+    setImageColor(COL_BLUE);
+    assertChanged(aHashes, { 1 });
+}
+
+// A slide holds the hash of what it held when the presentation was last read or written, and
+// an edit leaves that hash until the next write
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testSlideHoldsHashOfLastWrite)
+{
+    createDeck();
+    storePresentation(newFile());
+    const std::vector<OUString> aHashes = getHashes();
+    CPPUNIT_ASSERT(std::ranges::equal(aHashes, getHeldHashes()));
+
+    setBoxText(getPage(getSlides(), 2), u"Slide 3, revised"_ustr);
+    CPPUNIT_ASSERT(std::ranges::equal(aHashes, getHeldHashes()));
+    assertChanged(aHashes, { 2 });
+
+    storePresentation(newFile());
+    const std::vector<OUString> aWritten = getHeldHashes();
+    CPPUNIT_ASSERT(std::ranges::equal(getHashes(), aWritten));
+
+    // The file holds the hashes, and a read takes them from it.
+    saveAndLoad();
+    CPPUNIT_ASSERT(std::ranges::equal(aWritten, getHeldHashes()));
+}
+
+// A presentation that this program wrote is read with the hashes its file holds
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testFileOfThisProgramKeepsItsHashes)
+{
+    // The slides written out of a presentation hold the hashes that its slides hold. The first
+    // slide holds a hash that no content gives, so that a hash made anew would show.
+    createDeck();
+    uno::Reference<beans::XPropertySet>(getPage(getSlides(), 0), uno::UNO_QUERY_THROW)
+        ->setPropertyValue(u"ContentHash"_ustr, uno::Any(gGivenHash));
+    const OUString aUrl = newFile();
+    CPPUNIT_ASSERT(getDocument().exportPages({}, aUrl));
+    const std::vector<OUString> aSourceHashes = getHeldHashes();
+    CPPUNIT_ASSERT_EQUAL(gGivenHash, aSourceHashes[0]);
+    for (const OUString& rHash : aSourceHashes)
+        CPPUNIT_ASSERT_EQUAL(sal_Int32(64), rHash.getLength());
+
+    loadPresentation(aUrl);
+    CPPUNIT_ASSERT(std::ranges::equal(aSourceHashes, getHeldHashes()));
+}
+
+// A presentation that another program wrote last is read without the hashes its file holds,
+// since that program may have changed a slide and left its hash. A slide gets a new hash when
+// its hash is first asked for
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testFileOfOtherProgramGetsNewHashes)
+{
+    loadPresentation(m_directories.getURLFromSrc(u"/sd/qa/unit/data/",
+                                                 u"slide-content-hash-other-generator.fodp"));
+    const std::vector<OUString> aRead = getHeldHashes();
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(1), aRead.size());
+    CPPUNIT_ASSERT_EQUAL(OUString(), aRead[0]);
+
+    const std::vector<sd::SlideContentHash> aAsked
+        = sd::GetSlideContentHashes(*getDocument().GetDoc());
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(1), aAsked.size());
+    CPPUNIT_ASSERT(aAsked[0].maHash != gGivenHash);
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(64), aAsked[0].maHash.getLength());
+    CPPUNIT_ASSERT(std::ranges::equal(getHashes(), getHeldHashes()));
+}
+
+// A text that is no content hash is not taken as the hash of a slide
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testSlideTakesOnlyAContentHash)
+{
+    createDeck();
+    uno::Reference<beans::XPropertySet> xSlide(getPage(getSlides(), 0), uno::UNO_QUERY_THROW);
+    CPPUNIT_ASSERT_THROW(xSlide->setPropertyValue(u"ContentHash"_ustr, uno::Any(u"changed"_ustr)),
+                         lang::IllegalArgumentException);
+}
+
+// An update of linked slides replaces the slide whose source slide changed and leaves every
+// other slide the page it is
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testRefreshLeavesUnchangedSlides)
+{
+    // The source writes its four slides out, has the text of its third slide changed, and writes
+    // its slides out again.
+    createDeck();
+    const OUString aFirstUrl = exportSlides();
+    setBoxText(getPage(getSlides(), 2), u"Slide 3, revised"_ustr);
+    const OUString aChangedUrl = exportSlides();
+
+    // Another presentation links the four slides after the one slide of its own.
+    newPresentation();
+    CPPUNIT_ASSERT(getDocument().insertPagesFromFile(
+        aFirstUrl, "{\"link\":true,\"source\":\"Source.odp\","
+                   "\"lastModifiedTime\":\"2026-11-01T09:00:00Z\"}"_ostr));
+    const std::vector<OUString> aIds = getSlideIds();
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(5), aIds.size());
+    sd::SlideLinkManager& rLinks = getDocument().GetDoc()->GetSlideLinkManager();
+    for (size_t nSlide = 1; nSlide < aIds.size(); ++nSlide)
+    {
+        const sd::SlideLinkRecord* pLink = rLinks.Find(sd::SlideLinkKind::Slide, aIds[nSlide]);
+        CPPUNIT_ASSERT(pLink);
+        CPPUNIT_ASSERT_EQUAL(sal_Int32(64), pLink->maSourceHash.getLength());
+    }
+
+    // The update reads every slide of the source and replaces the one that changed. A replaced
+    // slide is a page of its own, so it alone holds a new identifier.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(1),
+                         getDocument().refreshSlideLinks(u"Source.odp"_ustr, aChangedUrl,
+                                                         u"2026-11-02T09:00:00Z"_ustr));
+    const std::vector<OUString> aRefreshedIds = getSlideIds();
+    CPPUNIT_ASSERT_EQUAL(aIds.size(), aRefreshedIds.size());
+    for (size_t nSlide = 0; nSlide < aIds.size(); ++nSlide)
+    {
+        const std::string aMessage = "slide " + std::to_string(nSlide);
+        if (nSlide == 3)
+            CPPUNIT_ASSERT_MESSAGE(aMessage, aIds[nSlide] != aRefreshedIds[nSlide]);
+        else
+            CPPUNIT_ASSERT_EQUAL_MESSAGE(aMessage, aIds[nSlide], aRefreshedIds[nSlide]);
+    }
+
+    // Every link records the time of this read, the ones that were left as well, so that none
+    // of them counts as out of date.
+    for (size_t nSlide = 1; nSlide < aRefreshedIds.size(); ++nSlide)
+    {
+        const sd::SlideLinkRecord* pLink
+            = rLinks.Find(sd::SlideLinkKind::Slide, aRefreshedIds[nSlide]);
+        CPPUNIT_ASSERT(pLink);
+        CPPUNIT_ASSERT_EQUAL(u"2026-11-02T09:00:00Z"_ustr, pLink->maLastModifiedTime);
+    }
+
+    // The links keep the hashes when the document is saved and read again, so an update from
+    // the same slides replaces nothing.
+    saveAndLoad();
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0),
+                         getDocument().refreshSlideLinks(u"Source.odp"_ustr, aChangedUrl,
+                                                         u"2026-11-03T09:00:00Z"_ustr));
+    CPPUNIT_ASSERT(std::ranges::equal(aRefreshedIds, getSlideIds()));
+}
+
+// An update that keeps the units reads a linked presentation from a file that holds the one
+// source slide that changed: that slide is replaced, and the presentation and its other slides
+// stay as they are
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testRefreshKeepsPresentation)
+{
+    // The source writes its four slides out, has the text of its third slide changed, and writes
+    // that slide alone out.
+    createDeck();
+    const OUString aFirstUrl = exportSlides();
+    setBoxText(getPage(getSlides(), 2), u"Slide 3, revised"_ustr);
+    const OUString aChangedUrl = exportSlides({ 2 });
+
+    // Another presentation links the whole source after the one slide of its own.
+    newPresentation();
+    CPPUNIT_ASSERT(getDocument().insertPagesFromFile(
+        aFirstUrl, "{\"link\":true,\"as\":\"presentation\",\"source\":\"Source.odp\","
+                   "\"sourceName\":\"Source.odp\","
+                   "\"lastModifiedTime\":\"2026-11-01T09:00:00Z\"}"_ostr));
+    const std::vector<OUString> aIds = getSlideIds();
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(5), aIds.size());
+    sd::SlideLinkManager& rLinks = getDocument().GetDoc()->GetSlideLinkManager();
+    OUString aPresentationId;
+    for (const sd::SlideLinkRecord& rLink : rLinks.GetLinks())
+    {
+        if (rLink.meKind == sd::SlideLinkKind::Presentation)
+            aPresentationId = rLink.maId;
+    }
+    CPPUNIT_ASSERT(!aPresentationId.isEmpty());
+
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(1), getDocument().refreshSlideLink(
+                                           u"presentation"_ustr, aPresentationId,
+                                           u"Source.odp"_ustr, aChangedUrl,
+                                           u"2026-11-02T09:00:00Z"_ustr, OUString(), nullptr,
+                                           /*bKeepUnits=*/true));
+    const std::vector<OUString> aRefreshedIds = getSlideIds();
+    CPPUNIT_ASSERT_EQUAL(aIds.size(), aRefreshedIds.size());
+    for (size_t nSlide = 0; nSlide < aIds.size(); ++nSlide)
+    {
+        const std::string aMessage = "slide " + std::to_string(nSlide);
+        if (nSlide == 3)
+            CPPUNIT_ASSERT_MESSAGE(aMessage, aIds[nSlide] != aRefreshedIds[nSlide]);
+        else
+            CPPUNIT_ASSERT_EQUAL_MESSAGE(aMessage, aIds[nSlide], aRefreshedIds[nSlide]);
+    }
+
+    // The presentation is still linked, and spans the slide that was read in place of the old
+    // one.
+    const sd::SlideLinkRecord* pPresentation
+        = rLinks.Find(sd::SlideLinkKind::Presentation, aPresentationId);
+    CPPUNIT_ASSERT(pPresentation);
+    CPPUNIT_ASSERT(std::equal(aRefreshedIds.begin() + 1, aRefreshedIds.end(),
+                              pPresentation->maSlides.begin(), pPresentation->maSlides.end()));
+
+    // The same file read for every link of the source finds every slide up to date.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0), getDocument().refreshSlideLinks(
+                                           u"Source.odp"_ustr, aChangedUrl,
+                                           u"2026-11-03T09:00:00Z"_ustr, nullptr,
+                                           /*bKeepUnits=*/true));
+    CPPUNIT_ASSERT(std::ranges::equal(aRefreshedIds, getSlideIds()));
+}
+
+// A linked presentation whose source gained a slide, lost one and had one changed keeps every
+// slide that did not change, in the order the source has them now
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testRefreshPresentationKeepsUnchangedSlides)
+{
+    // The source writes its four slides out. Then its second slide goes, its third one gets a
+    // new text and a copy of itself after it, and the source writes every slide out again.
+    createDeck();
+    const OUString aFirstUrl = exportSlides();
+    uno::Reference<drawing::XDrawPages> xSlides = getSlides();
+    xSlides->remove(getPage(xSlides, 1));
+    setBoxText(getPage(xSlides, 1), u"Slide 3, revised"_ustr);
+    uno::Reference<drawing::XDrawPageDuplicator>(mxComponent, uno::UNO_QUERY_THROW)
+        ->duplicate(getPage(xSlides, 1));
+    const OUString aChangedUrl = exportSlides();
+
+    newPresentation();
+    CPPUNIT_ASSERT(getDocument().insertPagesFromFile(
+        aFirstUrl, "{\"link\":true,\"as\":\"presentation\",\"source\":\"Source.odp\","
+                   "\"sourceName\":\"Source.odp\","
+                   "\"lastModifiedTime\":\"2026-11-01T09:00:00Z\"}"_ostr));
+    const std::vector<OUString> aIds = getSlideIds();
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(5), aIds.size());
+    sd::SlideLinkManager& rLinks = getDocument().GetDoc()->GetSlideLinkManager();
+    OUString aPresentationId;
+    for (const sd::SlideLinkRecord& rLink : rLinks.GetLinks())
+    {
+        if (rLink.meKind == sd::SlideLinkKind::Presentation)
+            aPresentationId = rLink.maId;
+    }
+
+    // The changed slide and the new one are read. The first and the last slide of the source
+    // did not change, so they stay the pages they are, around the two that were read.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(2), getDocument().refreshSlideLink(
+                                           u"presentation"_ustr, aPresentationId,
+                                           u"Source.odp"_ustr, aChangedUrl,
+                                           u"2026-11-02T09:00:00Z"_ustr, OUString()));
+    const std::vector<OUString> aRefreshedIds = getSlideIds();
+    CPPUNIT_ASSERT_EQUAL(static_cast<size_t>(5), aRefreshedIds.size());
+    CPPUNIT_ASSERT_EQUAL(aIds[0], aRefreshedIds[0]);
+    CPPUNIT_ASSERT_EQUAL(aIds[1], aRefreshedIds[1]);
+    CPPUNIT_ASSERT_EQUAL(aIds[4], aRefreshedIds[4]);
+    for (size_t nSlide = 2; nSlide < 4; ++nSlide)
+        CPPUNIT_ASSERT_EQUAL(std::ptrdiff_t(0), std::ranges::count(aIds, aRefreshedIds[nSlide]));
+
+    // The presentation is still linked, over the slides it holds now, each linked on its own.
+    const sd::SlideLinkRecord* pPresentation
+        = rLinks.Find(sd::SlideLinkKind::Presentation, aPresentationId);
+    CPPUNIT_ASSERT(pPresentation);
+    CPPUNIT_ASSERT(std::equal(aRefreshedIds.begin() + 1, aRefreshedIds.end(),
+                              pPresentation->maSlides.begin(), pPresentation->maSlides.end()));
+    for (size_t nSlide = 1; nSlide < aRefreshedIds.size(); ++nSlide)
+        CPPUNIT_ASSERT(rLinks.Find(sd::SlideLinkKind::Slide, aRefreshedIds[nSlide]));
+
+    // The same file read again finds nothing to read.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0), getDocument().refreshSlideLink(
+                                           u"presentation"_ustr, aPresentationId,
+                                           u"Source.odp"_ustr, aChangedUrl,
+                                           u"2026-11-03T09:00:00Z"_ustr, OUString()));
+    CPPUNIT_ASSERT(std::ranges::equal(aRefreshedIds, getSlideIds()));
+}
+
+// A linked slide whose source slide the file leaves out stays as it is when another slide of
+// the file has taken the name its source slide had
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testRefreshFollowsIdentifierNotName)
+{
+    const auto setName = [this](sal_Int32 nSlide, const OUString& rName)
+    {
+        uno::Reference<container::XNamed>(getPage(getSlides(), nSlide), uno::UNO_QUERY_THROW)
+            ->setName(rName);
+    };
+
+    // The second slide of the source is named. Once the slides are written out, it gets another
+    // name, the third slide takes the name it had and a new text, and the third slide alone is
+    // written out.
+    createDeck();
+    setName(1, u"Title"_ustr);
+    const OUString aFirstUrl = exportSlides();
+    setName(1, u"Agenda"_ustr);
+    setName(2, u"Title"_ustr);
+    setBoxText(getPage(getSlides(), 2), u"Slide 3, revised"_ustr);
+    const OUString aChangedUrl = exportSlides({ 2 });
+
+    newPresentation();
+    CPPUNIT_ASSERT(getDocument().insertPagesFromFile(
+        aFirstUrl, "{\"link\":true,\"source\":\"Source.odp\","
+                   "\"lastModifiedTime\":\"2026-11-01T09:00:00Z\"}"_ostr));
+    const std::vector<OUString> aIds = getSlideIds();
+
+    // The link of the second slide finds no slide of its identifier in the file, and the slide
+    // named as its source slide was is another slide.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(1),
+                         getDocument().refreshSlideLinks(u"Source.odp"_ustr, aChangedUrl,
+                                                         u"2026-11-02T09:00:00Z"_ustr));
+    const std::vector<OUString> aRefreshedIds = getSlideIds();
+    CPPUNIT_ASSERT_EQUAL(aIds.size(), aRefreshedIds.size());
+    CPPUNIT_ASSERT_EQUAL(aIds[2], aRefreshedIds[2]);
+    CPPUNIT_ASSERT(aIds[3] != aRefreshedIds[3]);
+}
+
+// An update brings the master page of the source in again when the source changed it, and the
+// master page that held the design as it was goes
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testRefreshBringsChangedMasterPage)
+{
+    const auto setBackground = [this](sal_Int32 nMaster, sal_Int32 nColor)
+    {
+        uno::Reference<beans::XPropertySet> xBackground(
+            uno::Reference<lang::XMultiServiceFactory>(mxComponent, uno::UNO_QUERY_THROW)
+                ->createInstance(u"com.sun.star.drawing.Background"_ustr),
+            uno::UNO_QUERY_THROW);
+        xBackground->setPropertyValue(u"FillStyle"_ustr, uno::Any(drawing::FillStyle_SOLID));
+        xBackground->setPropertyValue(u"FillColor"_ustr, uno::Any(nColor));
+        uno::Reference<beans::XPropertySet>(getPage(getMasters(), nMaster), uno::UNO_QUERY_THROW)
+            ->setPropertyValue(u"Background"_ustr, uno::Any(xBackground));
+    };
+    // The fill colour of the background of the master page the slide nSlide uses.
+    const auto getBackground = [this](sal_Int32 nSlide) -> sal_Int32
+    {
+        uno::Reference<drawing::XMasterPageTarget> xTarget(getPage(getSlides(), nSlide),
+                                                           uno::UNO_QUERY_THROW);
+        uno::Reference<beans::XPropertySet> xMaster(xTarget->getMasterPage(), uno::UNO_QUERY_THROW);
+        uno::Reference<beans::XPropertySet> xBackground;
+        xMaster->getPropertyValue(u"Background"_ustr) >>= xBackground;
+        sal_Int32 nColor = -1;
+        if (xBackground.is())
+            xBackground->getPropertyValue(u"FillColor"_ustr) >>= nColor;
+        return nColor;
+    };
+
+    // The first master page of the source, which its first and third slide use, has a
+    // background. The slides are written out, the background changes, and they are written out
+    // again.
+    createDeck();
+    setBackground(0, 0x112233);
+    const OUString aFirstUrl = exportSlides();
+    const std::vector<OUString> aHashes = getHashes();
+    setBackground(0, 0x445566);
+    assertChanged(aHashes, { 0, 2 });
+    const OUString aChangedUrl = exportSlides();
+
+    newPresentation();
+    CPPUNIT_ASSERT(getDocument().insertPagesFromFile(
+        aFirstUrl, "{\"link\":true,\"source\":\"Source.odp\","
+                   "\"lastModifiedTime\":\"2026-11-01T09:00:00Z\"}"_ostr));
+    const sal_Int32 nMasters = getMasters()->getCount();
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0x112233), getBackground(1));
+
+    // The file that holds the slides as they were brings no master page.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0), getDocument().refreshSlideLinks(
+                                           u"Source.odp"_ustr, aFirstUrl,
+                                           u"2026-11-01T10:00:00Z"_ustr));
+    CPPUNIT_ASSERT_EQUAL(nMasters, getMasters()->getCount());
+
+    // One of the two slides on the changed master page is read on its own and shows the new
+    // background. The other one still uses the master page with the old background.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(1), getDocument().refreshSlideLink(
+                                           u"slide"_ustr, getSlideIds()[1], u"Source.odp"_ustr,
+                                           aChangedUrl, u"2026-11-02T09:00:00Z"_ustr, OUString()));
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0x445566), getBackground(1));
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0x112233), getBackground(3));
+    CPPUNIT_ASSERT_EQUAL(nMasters + 1, getMasters()->getCount());
+
+    // The other slide is read with the rest and shows the new background as well. The master
+    // page with the old background is used by no slide any more, so the document holds as many
+    // master pages as before.
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(1), getDocument().refreshSlideLinks(
+                                           u"Source.odp"_ustr, aChangedUrl,
+                                           u"2026-11-02T09:00:00Z"_ustr));
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0x445566), getBackground(1));
+    CPPUNIT_ASSERT_EQUAL(sal_Int32(0x445566), getBackground(3));
+    CPPUNIT_ASSERT(getBackground(2) != sal_Int32(0x445566));
+    CPPUNIT_ASSERT_EQUAL(nMasters, getMasters()->getCount());
+}
+
+// The cells of a table that stands in a placeholder are part of what the slide holds
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testCellChangeInPlaceholderTableChangesOneSlide)
+{
+    createDeck();
+    const uno::Reference<table::XTable> xTable = addPlaceholderTable(getPage(getSlides(), 1));
+    const std::vector<OUString> aHashes = getHashes();
+
+    // The second cell is not the one a text edit of the table starts in, and its fill colour
+    // leaves the size of the table as it is.
+    uno::Reference<beans::XPropertySet> xCell(xTable->getCellByPosition(1, 0),
+                                              uno::UNO_QUERY_THROW);
+    xCell->setPropertyValue(u"FillStyle"_ustr, uno::Any(drawing::FillStyle_SOLID));
+    xCell->setPropertyValue(u"FillColor"_ustr, uno::Any(sal_Int32(0x123456)));
+    assertChanged(aHashes, { 1 });
+}
+
+// The text of a table cell is part of what the slide holds
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testCellTextChangeChangesOneSlide)
+{
+    createDeck();
+    const uno::Reference<table::XTable> xTable = addPlaceholderTable(getPage(getSlides(), 1));
+    uno::Reference<text::XText> xCellText(xTable->getCellByPosition(1, 0), uno::UNO_QUERY_THROW);
+    xCellText->setString(u"A cell"_ustr);
+    const std::vector<OUString> aHashes = getHashes();
+
+    xCellText->setString(u"A cell, revised"_ustr);
+    assertChanged(aHashes, { 1 });
+}
+
+// The styles of a master page are part of its design: a changed style of an outline level
+// changes the hash of every slide that uses the master page, and of no other slide
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testOutlineStyleChangeChangesSlidesOfItsMasterPage)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    // No shape of the deck uses the style of the second outline level.
+    const OUString aMasterName
+        = uno::Reference<container::XNamed>(getPage(getMasters(), 1), uno::UNO_QUERY_THROW)
+              ->getName();
+    uno::Reference<container::XNameAccess> xStyles(
+        uno::Reference<style::XStyleFamiliesSupplier>(mxComponent, uno::UNO_QUERY_THROW)
+            ->getStyleFamilies()
+            ->getByName(aMasterName),
+        uno::UNO_QUERY_THROW);
+    uno::Reference<beans::XPropertySet>(xStyles->getByName(u"outline2"_ustr), uno::UNO_QUERY_THROW)
+        ->setPropertyValue(u"CharColor"_ustr, uno::Any(sal_Int32(0x654321)));
+    assertChanged(aHashes, { 1, 3 });
+}
+
+// A slide reports the same hash while one of its texts is edited and after the edit ended
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testTextEditLeavesHash)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    sd::ViewShell* pViewShell = getDocument().GetDocShell()->GetViewShell();
+    CPPUNIT_ASSERT(pViewShell);
+    SdrView* pView = pViewShell->GetView();
+    SdPage* pPage = pViewShell->GetActualPage();
+    CPPUNIT_ASSERT(pPage);
+    CPPUNIT_ASSERT(pView->SdrBeginTextEdit(pPage->GetObj(pPage->GetObjCount() - 1)));
+    assertChanged(aHashes, {});
+
+    pView->SdrEndTextEdit();
+    assertChanged(aHashes, {});
+}
+
+// A run of text reports the same hash whatever order its attributes were set in
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testAttributeOrderLeavesHash)
+{
+    createDeck();
+    uno::Reference<text::XText> xText(
+        findLastShape(getPage(getSlides(), 2), u"com.sun.star.drawing.RectangleShape"),
+        uno::UNO_QUERY_THROW);
+    uno::Reference<text::XTextCursor> xCursor = xText->createTextCursor();
+    xCursor->gotoStart(false);
+    xCursor->goRight(3, true);
+    uno::Reference<beans::XPropertySet> xRun(xCursor, uno::UNO_QUERY_THROW);
+    xRun->setPropertyValue(u"CharWeight"_ustr, uno::Any(awt::FontWeight::BOLD));
+    xRun->setPropertyValue(u"CharColor"_ustr, uno::Any(sal_Int32(0xFF0000)));
+    const std::vector<OUString> aHashes = getHashes();
+
+    uno::Reference<beans::XPropertyState> xRunState(xCursor, uno::UNO_QUERY_THROW);
+    xRunState->setPropertyToDefault(u"CharWeight"_ustr);
+    xRunState->setPropertyToDefault(u"CharColor"_ustr);
+    assertChanged(aHashes, { 2 });
+
+    xRun->setPropertyValue(u"CharColor"_ustr, uno::Any(sal_Int32(0xFF0000)));
+    xRun->setPropertyValue(u"CharWeight"_ustr, uno::Any(awt::FontWeight::BOLD));
+    assertChanged(aHashes, {});
+}
+
+// A tab and a line break are different content: a line break in the place of a tab changes the
+// hash of its slide
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testLineBreakInPlaceOfTabChangesOneSlide)
+{
+    createDeck();
+    uno::Reference<text::XText> xText(
+        findLastShape(getPage(getSlides(), 2), u"com.sun.star.drawing.RectangleShape"),
+        uno::UNO_QUERY_THROW);
+    xText->setString(u"A\tB"_ustr);
+    const std::vector<OUString> aHashes = getHashes();
+
+    xText->setString(u"A"_ustr);
+    xText->insertControlCharacter(xText->getEnd(), text::ControlCharacter::LINE_BREAK, false);
+    xText->insertString(xText->getEnd(), u"B"_ustr, false);
+    assertChanged(aHashes, { 2 });
+}
+
+// A slide reports the same hash whichever view asks for it
+CPPUNIT_TEST_FIXTURE(SlideContentHashTest, testDeviceOfViewLeavesHash)
+{
+    createDeck();
+    const std::vector<OUString> aHashes = getHashes();
+
+    // A view on a tablet words the prompt of an empty placeholder, such as the one for the
+    // notes of each slide, another way than a view on a desktop. A view takes its form factor
+    // when it is created.
+    KitHelper::setDeviceFormFactor(u"tablet");
+    comphelper::ScopeGuard aFormFactorGuard([] { KitHelper::setDeviceFormFactor(u""); });
+    KitHelper::setView(KitHelper::createView());
+    CPPUNIT_ASSERT(SfxViewShell::Current()->isKitTablet());
+    assertChanged(aHashes, {});
+}
+}
+
+CPPUNIT_PLUGIN_IMPLEMENT();
+
+/* vim:set shiftwidth=4 softtabstop=4 expandtab cinoptions=b1,g0,N-s cinkeys+=0=break: */

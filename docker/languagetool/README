@@ -1,0 +1,86 @@
+LanguageTool for Collabora Office
+
+LanguageTool is a grammar, style and spelling checker for English, French,
+German, Spanish and some thirty other languages. Collabora Office talks to
+it over HTTPS, the way it talks to the Duden Korrekturserver and
+Grammalecte, and underlines what it finds as you type. This directory shows
+how to run it next to Collabora Office.
+
+The service is the collabora/languagetool image on Docker Hub, built by
+https://github.com/CollaboraOnline/docker-languagetool from the
+LanguageTool release on Maven Central (languagetool-standalone). The image
+is free to use, but unsupported, and it is the open source LanguageTool:
+the rules the premium version adds are not in it (see
+https://languagetool.org/premium?a=collabora). LanguageTool is released
+under the LGPL 2.1 or later; the licence text is in the image.
+
+Try it:
+
+    docker run --rm -p 127.0.0.1:8010:8010 collabora/languagetool
+    curl -d 'text=The%20catt%20sat%20down.&language=en-US' http://127.0.0.1:8010/v2/check
+
+The answer lists a spelling mistake in "catt". The server itself speaks
+plain HTTP only, which is fine for trying it on your own machine, but
+Collabora Office reaches the checkers over HTTPS only: an http:// base URL
+is never asked, and the log shows "Remote checker languagetool has not
+answered; keeping the local spell checker".
+
+Running it next to Collabora Office:
+
+    cd docker/languagetool
+    docker compose up
+
+compose.yaml starts the collabora/code image with the checker enabled and
+pointed at https://languagetool/v2, and puts the LanguageTool server behind
+an nginx front that serves it over HTTPS. Collabora Office can reach the
+front only, on a network it shares with nothing else, and the front alone
+reaches the server. The front's certificate is made on the first start, in
+./certs, and Collabora Office is given the certificate authority that
+signed it; ../tls/README tells how, and how to use certificates of your
+own. In coolwsd.xml the two settings are
+
+    <languagetool>
+        <enabled>true</enabled>
+        <base_url>https://languagetool/v2</base_url>
+    </languagetool>
+
+The base URL ends in /v2, the version of the LanguageTool API; the checker
+appends /check and /languages. A language is checked when the checker's
+language list has it and the server does. allowed_languages in coolwsd.xml
+does not limit this: it only decides which local dictionaries, hyphenation
+patterns, thesauri and Lightproof rules are loaded at start. For the
+languages the server spell checks, it takes over from the local spell
+checker where the local one has the language.
+
+The same settings reach the premium service at languagetool.org, with the
+account's name in user_name and its key in api_key.
+
+The service has no authentication, and it answers any origin. Anyone who
+can reach it can send it text, so keep it on an internal network, as
+compose.yaml does, and never on a public address. The front passes on
+/v2/check and /v2/languages only, what Collabora Office asks for, and
+answers any other path with 404 itself: the rest of the server's API, such
+as the user and word list requests, stays out of reach.
+
+To fetch the latest image and restart the server with it:
+
+    docker compose pull
+    docker compose up -d
+
+The server runs on Java, as the user nobody, and wants half a gigabyte of
+memory or so. The JAVAOPTIONS environment variable goes to the Java
+runtime, as in JAVAOPTIONS=-Xmx768m, and EXTRAOPTIONS to the server; its
+options are listed at https://dev.languagetool.org/http-server. A server
+configuration property is set with an environment variable of its name
+prefixed with LT_, as in LT_maxTextLength=50000. LanguageTool finds more
+confused words with n-gram data, which is large (several gigabytes per
+language) and is not in the image: unpack it on the host, following
+https://dev.languagetool.org/finding-errors-using-n-gram-data, and mount
+the directory at /ngrams, as the commented lines in compose.yaml show.
+
+The server settings show in the Options dialog only where the
+administrator allows it, with allow_user_settings in coolwsd.xml, and only
+while the checker is enabled there.
+
+The desktop application of Collabora Office has the same checker, and it
+is configured in its own Options dialog.

@@ -1,0 +1,87 @@
+# Collabora Office with a Grammalecte server beside it. Collabora reaches the
+# checker over HTTPS, at https://grammalecte, on a network of its own: the
+# checker answers anyone who can reach it, with no password.
+#
+#   docker compose up
+#
+# Then open a Writer document, set the language of the text to French and
+# the checker underlines the grammar errors as you type.
+#
+# The Grammalecte server speaks plain HTTP only, so an nginx front serves it
+# over HTTPS, with a certificate that ../tls/make-certs.sh makes on the
+# first start, in ./certs. Collabora Office is given the certificate
+# authority that signed it, and verifies the front as it would any other
+# server (see ../tls/README).
+
+services:
+  collabora:
+    image: collabora/code:latest
+    ports:
+      - "9980:9980"
+    environment:
+      # Your hosts, as for any Collabora Office container.
+      - aliasgroup1=https://my-wopi-host.example.com:443
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:grammalecte.enabled=true --o:grammalecte.base_url=https://grammalecte
+    volumes:
+      # The usual certificate authorities and the one of ./certs, for
+      # Collabora Office and for the document processes in their jails.
+      - ./certs/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro
+      - ./certs/ca-bundle.crt:/opt/cool/systemplate/etc/ssl/certs/ca-certificates.crt:ro
+    networks:
+      - web
+      - checkers
+    depends_on:
+      grammalecte:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The HTTPS front, the only part of the service Collabora Office can reach.
+  grammalecte:
+    image: nginx:stable-alpine
+    environment:
+      - TLS_HOST=grammalecte
+      - TLS_UPSTREAM=grammalecte-server:8080
+      # What Collabora Office asks for; the front refuses any other path.
+      - TLS_PATHS=/gc_text/fr|/get_options/fr
+    volumes:
+      - ../tls/front.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/certs:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "--cacert", "/certs/ca.crt",
+             "--resolve", "grammalecte:443:127.0.0.1",
+             "https://grammalecte/get_options/fr"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+    networks:
+      - checkers
+      - grammalecte
+    depends_on:
+      grammalecte-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grammalecte-server:
+    build: .
+    networks:
+      - grammalecte
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Makes the certificates in ./certs on the first start, then exits.
+  certs:
+    image: python:3-slim
+    entrypoint: ["sh", "/make-certs.sh", "grammalecte"]
+    volumes:
+      - ../tls/make-certs.sh:/make-certs.sh:ro
+      - .:/service
+    network_mode: none
+
+networks:
+  web:
+  checkers:
+    internal: true
+  grammalecte:
+    internal: true

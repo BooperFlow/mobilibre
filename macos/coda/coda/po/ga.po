@@ -1,0 +1,503 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: coolwsd 25.04.7.3\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-08 15:27+0200\n"
+"PO-Revision-Date: 2026-12-11 13:00+0000\n"
+"Last-Translator: Aindriú Mac Giolla Eoin "
+"<aindriu80@users.noreply.hosted.weblate.org>\n"
+"Language-Team: Irish <https://hosted.weblate.org/projects/collabora-online/"
+"desktop-apps/collabora-office-macos-app/ga/>\n"
+"Language: ga\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=n==1 ? 0 : n==2 ? 1 : 2;\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
+
+msgctxt "1UK-8n-QPP.title"
+msgid "Customize Toolbar…"
+msgstr "Saincheap an Barra Uirlisí…"
+
+#. Do not change the placeholder ProductName!
+msgctxt "1Xt-HY-uBw.title"
+msgid "ProductName"
+msgstr "Ainm an Táirge"
+
+msgctxt "4J7-dP-txa.title"
+msgid "Enter Full Screen"
+msgstr "Téigh isteach sa Lánscáileán"
+
+#. Do not change the placeholder ProductName!
+msgctxt "4sb-4s-VLi.title"
+msgid "Quit ProductName"
+msgstr "Scoir Ainm an Táirge"
+
+msgctxt "5QF-Oa-p0T.title"
+msgid "Edit"
+msgstr "Cuir in Eagar"
+
+#. Do not change the placeholder ProductName!
+msgctxt "5kV-Vb-QxS.title"
+msgid "About ProductName"
+msgstr "Maidir le Ainm an Táirge"
+
+msgctxt "6dh-zS-Vam.title"
+msgid "Redo"
+msgstr "Athdhéan"
+
+msgctxt "AYu-sK-qS6.title"
+msgid "Main Menu"
+msgstr "Príomh-Roghchlár"
+
+msgctxt "BOF-NM-1cW.title"
+msgid "Preferences…"
+msgstr "Roghanna…"
+
+msgctxt "Bw7-FT-i3A.title"
+msgid "Save As…"
+msgstr "Sábháil Mar…"
+
+msgctxt "DVo-aG-piG.title"
+msgid "Close"
+msgstr "Dún"
+
+msgctxt "F2S-fz-NVQ.title"
+msgid "Help"
+msgstr "Cabhair"
+
+msgctxt "H8h-7b-M4v.title"
+msgid "View"
+msgstr "Amharc"
+
+msgctxt "HyV-fh-RgO.title"
+msgid "View"
+msgstr "Amharc"
+
+msgctxt "IAo-SY-fd9.title"
+msgid "Open…"
+msgstr "Oscail…"
+
+msgctxt "KaW-ft-85H.title"
+msgid "Revert to Saved"
+msgstr "Fill ar ais go Sábháilte"
+
+msgctxt "Kd2-mp-pUS.title"
+msgid "Show All"
+msgstr "Taispeáin Gach Rud"
+
+msgctxt "LE2-aR-0XJ.title"
+msgid "Bring All to Front"
+msgstr "Tabhair Gach Rud chun Tosaigh"
+
+msgctxt "NMo-om-nkz.title"
+msgid "Services"
+msgstr "Seirbhísí"
+
+msgctxt "OY7-WF-poV.title"
+msgid "Minimize"
+msgstr "Íoslaghdaigh"
+
+#. Do not change the placeholder ProductName!
+msgctxt "Olw-nP-bQN.title"
+msgid "Hide ProductName"
+msgstr "Folaigh Ainm an Táirge"
+
+msgctxt "R4o-n2-Eq4.title"
+msgid "Zoom"
+msgstr "Zúmáil"
+
+msgctxt "Td7-aD-5lo.title"
+msgid "Window"
+msgstr "Fuinneog"
+
+msgctxt "Vdr-fp-XzO.title"
+msgid "Hide Others"
+msgstr "Folaigh Daoine Eile"
+
+msgctxt "W48-6f-4Dl.title"
+msgid "Edit"
+msgstr "Cuir in Eagar"
+
+msgctxt "Was-JA-tGl.title"
+msgid "New"
+msgstr "Nua"
+
+msgctxt "WeT-3V-zwk.title"
+msgid "Paste and Match Style"
+msgstr "Greamaigh agus Meaitseáil Stíl"
+
+msgctxt "aTl-1u-JFS.title"
+msgid "Print…"
+msgstr "Priontáil…"
+
+msgctxt "aUF-d1-5bR.title"
+msgid "Window"
+msgstr "Fuinneog"
+
+msgctxt "bib-Uj-vzu.title"
+msgid "File"
+msgstr "Comhad"
+
+msgctxt "dMs-cI-mzQ.title"
+msgid "File"
+msgstr "Comhad"
+
+msgctxt "dRJ-4n-Yzg.title"
+msgid "Undo"
+msgstr "Cuir ar ceal"
+
+msgctxt "gVA-U4-sdL.title"
+msgid "Paste"
+msgstr "Greamaigh"
+
+msgctxt "hz9-B4-Xy5.title"
+msgid "Services"
+msgstr "Seirbhísí"
+
+msgctxt "kIP-vf-haE.title"
+msgid "Show Sidebar"
+msgstr "Taispeáin an Barra Taoibh"
+
+msgctxt "oas-Oc-fiZ.title"
+msgid "Open Recent"
+msgstr "Oscail Le Déanaí"
+
+msgctxt "pxx-59-PXV.title"
+msgid "Save…"
+msgstr "Sábháil…"
+
+msgctxt "qIS-W8-SiK.title"
+msgid "Page Setup…"
+msgstr "Socrú Leathanaigh…"
+
+msgctxt "snW-S8-Cw5.title"
+msgid "Show Toolbar"
+msgstr "Taispeáin an Barra Uirlisí"
+
+msgctxt "tXI-mr-wws.title"
+msgid "Open Recent"
+msgstr "Oscail Le Déanaí"
+
+#. Do not change the placeholder ProductName!
+msgctxt "uQy-DD-JDr.title"
+msgid "ProductName"
+msgstr "Ainm an Táirge"
+
+msgctxt "uRl-iY-unG.title"
+msgid "Cut"
+msgstr "Gearr"
+
+msgctxt "vFu-3Y-2xa.title"
+msgid "Window"
+msgstr "Fuinneog"
+
+msgctxt "vNY-rz-j42.title"
+msgid "Clear Menu"
+msgstr "Glan an Roghchlár"
+
+msgctxt "wpr-3q-Mcd.title"
+msgid "Help"
+msgstr "Cabhair"
+
+msgctxt "x3v-GG-iWU.title"
+msgid "Copy"
+msgstr "Cóipeáil"
+
+#. Window title of a further view of an open document; %1$@ is the document's name, %2$d the number of the view
+#, objc-format
+msgid "%1$@ (view %2$d)"
+msgstr "%1$@ (amharc %2$d)"
+
+#. Alert when a download from a cloud account window fails; %1$@ is the file name, %2$@ the reason macOS gives
+#, objc-format
+msgid "%1$@ could not be downloaded. %2$@"
+msgstr "Níorbh fhéidir %1$@ a íoslódáil. %2$@"
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"%1$@ does not allow editing in %2$@, so the document is open in the server's "
+"own editor. To edit documents from %1$@ in %2$@, ask the server's "
+"administrator to allow that (client_document_loading.enable in coolwsd.xml)."
+msgstr ""
+"Ní cheadaíonn %1$@ eagarthóireacht i %2$@, mar sin tá an doiciméad ar "
+"oscailt in eagarthóir an fhreastalaí féin. Chun doiciméid ó %1$@ a chur in "
+"eagar i %2$@, iarr ar riarthóir an fhreastalaí é sin a cheadú "
+"(client_document_loading.enable i coolwsd.xml)."
+
+#. Alert when a cloud account's address redirects elsewhere; %1$@ is the account's address, %2$@ the address it redirected to
+#, objc-format
+msgid "%1$@ redirected to %2$@, so the account was not opened."
+msgstr "Atreoraíodh %1$@ chuig %2$@, mar sin níor osclaíodh an cuntas."
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"%1$@ runs a version of Collabora Office for Web that does not support editing in "
+"%2$@, so the document is open in the server's own editor."
+msgstr ""
+"Tá leagan de Collabora Office for Web á rith ag %1$@ nach dtacaíonn le heagar a "
+"dhéanamh in %2$@; dá bhrí sin, tá an doiciméad ar oscailt in eagarthóir an "
+"fhreastalaí féin."
+
+#. Text of the dialog that asks for a login; %@ is the server's host name
+#, objc-format
+msgid "%@ asks for a user name and password."
+msgstr "Iarrann %@ ainm úsáideora agus pasfhocal."
+
+#. Title of the alert when a cloud account's address redirects elsewhere
+msgid "Account not opened"
+msgstr "Cuntas gan oscailt"
+
+#. Title of the alert when a cloud account window does not open an address in the browser
+msgid "Address not opened"
+msgstr "Seoladh nár osclaíodh"
+
+#. Folder access panel button
+msgid "Allow Access"
+msgstr "Ceadaigh Rochtain"
+
+#. Button of the dialog that asks for a login
+msgid "Cancel"
+msgstr "Cealaigh"
+
+#. Title of the page shown instead of a document that could not be opened from a server
+msgid "Cannot open remote document"
+msgstr "Ní féidir doiciméad cianda a oscailt"
+
+#. Title of the alert when the editor closed before its changes reached the server
+msgid "Changes not saved"
+msgstr "Athruithe gan sábháil"
+
+#. The button that hides the notice that says why the server's own editor is shown
+msgid "Close"
+msgstr "Dún"
+
+#. Alert when a frame from another site asks a cloud account window for a new window; %@ is the account's address
+#, objc-format
+msgid "Content from another site, shown on %@, asked to open a window."
+msgstr "D’iarr ábhar ó shuíomh eile, a thaispeántar ar %@, fuinneog a oscailt."
+
+#. %@ is the server's address
+#, objc-format
+msgid "Could not open the document from %@."
+msgstr "Níorbh fhéidir an doiciméad ó %@ a oscailt."
+
+#. %@ is an error message
+#, objc-format
+msgid "Details: %@"
+msgstr "Sonraí: %@"
+
+#. Title of the alert when a cloud account window does not open a document in its editor frame
+msgid "Document not opened"
+msgstr "Níor osclaíodh an doiciméad"
+
+#. Button under the notice that says why the server's own editor is shown
+msgid "Don't show again"
+msgstr "Ná taispeáin arís"
+
+#. Title of the alert when a download from a cloud account window fails
+msgid "Download failed"
+msgstr "Theip ar an íoslódáil"
+
+#. Title of the alert when a cloud account window refuses a download from another site
+msgid "Download not saved"
+msgstr "Níor sábháladh an íoslódáil"
+
+#. Shown over a new cloud account window that only downloads a file; %@ is the file name
+#, objc-format
+msgid "Downloading %@..."
+msgstr "Ag íoslódáil %@..."
+
+#. Help menu
+msgid "Forum"
+msgstr "Fóram"
+
+#. Help menu
+msgid "Keyboard Shortcuts"
+msgstr "Aicearraí Méarchláir"
+
+#. Help menu
+msgid "Latest Updates"
+msgstr "Na Nuashonruithe is Déanaí"
+
+#. About panel
+msgid "License Information"
+msgstr "Eolas faoin gCeadúnas"
+
+#. Toolbar button that opens a new document
+msgid "New"
+msgstr "Nua"
+
+#. In the dialog that asks for a login over http
+msgid "Not secure: the connection is not encrypted."
+msgstr "Neamhshlán: níl an nasc criptithe."
+
+#. Title of the alert when the user closes the sign-in window of a cloud account
+msgid "Not signed in"
+msgstr "Gan síniú isteach"
+
+#. Button of the dialog that asks for a login
+msgid "OK"
+msgstr "Ceart go leor"
+
+#. Alert when a cloud account window refuses a download from another site; %@ is the account's address
+#, objc-format
+msgid ""
+"Only downloads from %@ and its COOL server are saved. This one came from "
+"another site."
+msgstr ""
+"Ní shábháiltear ach íoslódálacha ó %@ agus ón bhfreastalaí COOL aige. "
+"Tháinig an ceann seo ó shuíomh eile."
+
+#. Alert when a cloud account window does not open an address; %@ is its scheme, such as mailto
+#, objc-format
+msgid "Only web addresses open in the browser. This one starts with \"%@:\"."
+msgstr ""
+"Ní osclaítear ach seoltaí gréasáin sa bhrabhsálaí. Tosaíonn an ceann seo le "
+"\"%@:\"."
+
+#. Field in the dialog that asks for a login
+msgid "Password"
+msgstr "Pasfhocal"
+
+#. Accessible name of the card that appears while the pointer rests on a document tab, read by screen readers and not shown on screen; %@ is the document's name
+#, objc-format
+msgid "Preview of %@"
+msgstr "Réamhamharc ar %@"
+
+#. Help menu
+msgid "Report an Issue"
+msgstr "Tuairiscigh Fadhb"
+
+#. Button that saves the document on this computer
+msgid "Save Locally..."
+msgstr "Sábháil go háitiúil..."
+
+#. Help menu
+msgid "Show Tour"
+msgstr "Taispeáin Turas"
+
+#. Title of the window for a sign-in at another site; %@ is the site's host name
+#, objc-format
+msgid "Sign in - %@"
+msgstr "Sín isteach - %@"
+
+#. Shown over a cloud account window while it waits for a login; %@ is the server's host name
+#, objc-format
+msgid "Signing in to %@..."
+msgstr "Ag logáil isteach i %@..."
+
+#. Error when the template of a new document is missing from the app
+msgid "Template not found."
+msgstr "Níor aimsíodh an teimpléad."
+
+#. Used when the account's address cannot be read, in an alert of the account window
+msgid "The account address"
+msgstr "Seoladh an chuntais"
+
+#. Alert when the editor closed before its changes reached the server
+msgid ""
+"The document closed before your latest changes could reach the server. They "
+"are still here. Save them on this computer, then upload the file to the "
+"server."
+msgstr ""
+"Dúnadh an doiciméad sular tháinig na hathruithe is déanaí uait chuig an "
+"bhfreastalaí. Tá siad fós anseo. Sábháil iad ar an ríomhaire seo, agus ansin "
+"uaslódáil an comhad chuig an bhfreastalaí."
+
+#. Alert when a cloud account window does not open a document; %@ is the account's address
+#, objc-format
+msgid "The document from %@ was not opened."
+msgstr "Níor osclaíodh an doiciméad ó %@."
+
+#. Alert when CODA's editor in a cloud account window asks for a new window; %@ is the account's address
+#, objc-format
+msgid ""
+"The editor asked to open a window, which a document from %@ cannot open yet."
+msgstr ""
+"D'iarr an t-eagarthóir fuinneog a oscailt, rud nach féidir le doiciméad ó %@ "
+"a dhéanamh go fóill."
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid "The editor frame loaded a page from another site."
+msgstr "Lódáil fráma an eagarthóra leathanach ó shuíomh eile."
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid "The editor frame went to another site before CODA's editor could start."
+msgstr ""
+"Chuaigh fráma an eagarthóra chuig suíomh eile sular thosaigh eagarthóir CODA."
+
+#. Reason in the alert that a document was not opened in a cloud account window
+msgid ""
+"The editor frame went to another site before the server's editor could start."
+msgstr ""
+"Chuaigh fráma an eagarthóra chuig suíomh eile sular thosaigh eagarthóir an "
+"fhreastalaí."
+
+#. Stands in for the name of a server that has no host name, in the notices that say why the server's own editor is shown
+msgid "The server"
+msgstr "An freastalaí"
+
+#. Alert when the user cancels a sign-in before the cloud account opens; %@ is the account's address
+#, objc-format
+msgid "The sign-in to %@ was cancelled, so the account was not opened."
+msgstr "Cealaíodh an logáil isteach i %@, mar sin níor osclaíodh an cuntas."
+
+#. Alert when the user closes a sign-in window after the cloud account opened; %@ is the account's address
+#, objc-format
+msgid "The sign-in to %@ was cancelled."
+msgstr "Cealaíodh an logáil isteach i %@."
+
+#. Folder access panel for the files a document links to
+#, objc-format
+msgid ""
+"This document links to files the app may not read yet: %@. Choose the folder "
+"that holds them."
+msgstr ""
+"Tá naisc sa doiciméad seo chuig comhaid nach féidir leis an aip a léamh go "
+"fóill: %@. Roghnaigh an fillteán ina bhfuil siad."
+
+#. Notice above the server's own editor; %1$@ is the server's host name, %2$@ the name of this app
+#, objc-format
+msgid ""
+"This version of %2$@ is too old to edit documents from %1$@, so the document "
+"is open in the server's own editor. To edit documents from %1$@ in %2$@, "
+"update your copy of %2$@."
+msgstr ""
+"Tá an leagan seo de %2$@ ró-shean chun doiciméid ó %1$@ a chur in eagar; dá "
+"bhrí sin, tá an doiciméad oscailte in eagarthóir an fhreastalaí féin. Chun "
+"doiciméid ó %1$@ a chur in eagar in %2$@, déan nuashonrú ar do chóip de %2$@."
+
+#. Internal error when a document is not of the app's own kind
+msgid "Unexpected document class"
+msgstr "Aicme doiciméid gan choinne"
+
+#. File name of a document that has not been saved yet; it has to be valid as a file name
+msgid "Untitled"
+msgstr "Gan teideal"
+
+#. Help menu
+msgid "User Manual"
+msgstr "Lámhleabhar Úsáideora"
+
+#. Field in the dialog that asks for a login
+msgid "User name"
+msgstr "Ainm úsáideora"
+
+#. About panel
+msgid "View source revision"
+msgstr "Féach ar leagan den fhoinse"
+
+#. Title of the alert when a cloud account window refuses a new window
+msgid "Window not opened"
+msgstr "Fuinneog gan oscailt"
+
+#. Name offered in the save panel for a file an extension made, when it has no name
+msgid "file"
+msgstr "comhad"
+
+#. Stands in for the address of a server that has none, in the message that a document could not be opened from it
+msgid "the Collabora Office for Web server"
+msgstr "an freastalaí Collabora Office for Web"

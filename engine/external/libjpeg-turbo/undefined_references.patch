@@ -1,0 +1,206 @@
+--- src/jcinit.c
++++ src/jcinit.c
+@@ -45,15 +45,15 @@
+       jinit_downsampler(cinfo);
+       jinit_c_prep_controller(cinfo, FALSE /* never need full buffer here */);
+     } else if (cinfo->data_precision <= 12) {
+-      j12init_color_converter(cinfo);
+-      j12init_downsampler(cinfo);
+-      j12init_c_prep_controller(cinfo,
++      jinit_color_converter(cinfo);
++      jinit_downsampler(cinfo);
++      jinit_c_prep_controller(cinfo,
+                                 FALSE /* never need full buffer here */);
+     } else {
+ #ifdef C_LOSSLESS_SUPPORTED
+-      j16init_color_converter(cinfo);
+-      j16init_downsampler(cinfo);
+-      j16init_c_prep_controller(cinfo,
++      jinit_color_converter(cinfo);
++      jinit_downsampler(cinfo);
++      jinit_c_prep_controller(cinfo,
+                                 FALSE /* never need full buffer here */);
+ #else
+       ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+@@ -67,9 +67,9 @@
+     if (cinfo->data_precision <= 8)
+       jinit_lossless_compressor(cinfo);
+     else if (cinfo->data_precision <= 12)
+-      j12init_lossless_compressor(cinfo);
++      jinit_lossless_compressor(cinfo);
+     else
+-      j16init_lossless_compressor(cinfo);
++      jinit_lossless_compressor(cinfo);
+     /* Entropy encoding: either Huffman or arithmetic coding. */
+     if (cinfo->arith_code) {
+       ERREXIT(cinfo, JERR_ARITH_NOTIMPL);
+@@ -82,10 +82,10 @@
+       jinit_c_diff_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
+                                                cinfo->optimize_coding));
+     else if (cinfo->data_precision <= 12)
+-      j12init_c_diff_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
++      jinit_c_diff_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
+                                                  cinfo->optimize_coding));
+     else
+-      j16init_c_diff_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
++      jinit_c_diff_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
+                                                  cinfo->optimize_coding));
+ #else
+     ERREXIT(cinfo, JERR_NOT_COMPILED);
+@@ -97,7 +97,7 @@
+     if (cinfo->data_precision == 8)
+       jinit_forward_dct(cinfo);
+     else if (cinfo->data_precision == 12)
+-      j12init_forward_dct(cinfo);
++      jinit_forward_dct(cinfo);
+     else
+       ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+     /* Entropy encoding: either Huffman or arithmetic coding. */
+@@ -120,7 +120,7 @@
+ 
+     /* Need a full-image coefficient buffer in any multi-pass mode. */
+     if (cinfo->data_precision == 12)
+-      j12init_c_coef_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
++      jinit_c_coef_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
+                                                  cinfo->optimize_coding));
+     else
+       jinit_c_coef_controller(cinfo, (boolean)(cinfo->num_scans > 1 ||
+@@ -133,10 +133,10 @@
+   if (cinfo->data_precision <= 8)
+     jinit_c_main_controller(cinfo, FALSE /* never need full buffer here */);
+   else if (cinfo->data_precision <= 12)
+-    j12init_c_main_controller(cinfo, FALSE /* never need full buffer here */);
++    jinit_c_main_controller(cinfo, FALSE /* never need full buffer here */);
+   else
+ #ifdef C_LOSSLESS_SUPPORTED
+-    j16init_c_main_controller(cinfo, FALSE /* never need full buffer here */);
++    jinit_c_main_controller(cinfo, FALSE /* never need full buffer here */);
+ #else
+     ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+ #endif
+--- src/jdmaster.c
++++ src/jdmaster.c
+@@ -589,7 +589,7 @@
+       if (cinfo->data_precision == 8)
+         jinit_1pass_quantizer(cinfo);
+       else if (cinfo->data_precision == 12)
+-        j12init_1pass_quantizer(cinfo);
++        jinit_1pass_quantizer(cinfo);
+       else
+         ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+       master->quantizer_1pass = cinfo->cquantize;
+@@ -604,7 +604,7 @@
+       if (cinfo->data_precision == 8)
+         jinit_2pass_quantizer(cinfo);
+       else if (cinfo->data_precision == 12)
+-        j12init_2pass_quantizer(cinfo);
++        jinit_2pass_quantizer(cinfo);
+       else
+         ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+       master->quantizer_2pass = cinfo->cquantize;
+@@ -624,7 +624,7 @@
+       if (cinfo->data_precision == 8)
+         jinit_merged_upsampler(cinfo); /* does color conversion too */
+       else if (cinfo->data_precision == 12)
+-        j12init_merged_upsampler(cinfo); /* does color conversion too */
++        jinit_merged_upsampler(cinfo); /* does color conversion too */
+       else
+         ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+ #else
+@@ -635,12 +635,12 @@
+         jinit_color_deconverter(cinfo);
+         jinit_upsampler(cinfo);
+       } else if (cinfo->data_precision <= 12) {
+-        j12init_color_deconverter(cinfo);
+-        j12init_upsampler(cinfo);
++        jinit_color_deconverter(cinfo);
++        jinit_upsampler(cinfo);
+       } else {
+ #ifdef D_LOSSLESS_SUPPORTED
+-        j16init_color_deconverter(cinfo);
+-        j16init_upsampler(cinfo);
++        jinit_color_deconverter(cinfo);
++        jinit_upsampler(cinfo);
+ #else
+         ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+ #endif
+@@ -649,10 +649,10 @@
+     if (cinfo->data_precision <= 8)
+       jinit_d_post_controller(cinfo, cinfo->enable_2pass_quant);
+     else if (cinfo->data_precision <= 12)
+-      j12init_d_post_controller(cinfo, cinfo->enable_2pass_quant);
++      jinit_d_post_controller(cinfo, cinfo->enable_2pass_quant);
+     else
+ #ifdef D_LOSSLESS_SUPPORTED
+-      j16init_d_post_controller(cinfo, cinfo->enable_2pass_quant);
++      jinit_d_post_controller(cinfo, cinfo->enable_2pass_quant);
+ #else
+       ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+ #endif
+@@ -666,9 +666,9 @@
+     if (cinfo->data_precision <= 8)
+       jinit_lossless_decompressor(cinfo);
+     else if (cinfo->data_precision <= 12)
+-      j12init_lossless_decompressor(cinfo);
++      jinit_lossless_decompressor(cinfo);
+     else
+-      j16init_lossless_decompressor(cinfo);
++      jinit_lossless_decompressor(cinfo);
+     /* Entropy decoding: either Huffman or arithmetic coding. */
+     if (cinfo->arith_code) {
+       ERREXIT(cinfo, JERR_ARITH_NOTIMPL);
+@@ -682,9 +682,9 @@
+     if (cinfo->data_precision <= 8)
+       jinit_d_diff_controller(cinfo, use_c_buffer);
+     else if (cinfo->data_precision <= 12)
+-      j12init_d_diff_controller(cinfo, use_c_buffer);
++      jinit_d_diff_controller(cinfo, use_c_buffer);
+     else
+-      j16init_d_diff_controller(cinfo, use_c_buffer);
++      jinit_d_diff_controller(cinfo, use_c_buffer);
+ #else
+     ERREXIT(cinfo, JERR_NOT_COMPILED);
+ #endif
+@@ -695,7 +695,7 @@
+     if (cinfo->data_precision == 8)
+       jinit_inverse_dct(cinfo);
+     else if (cinfo->data_precision == 12)
+-      j12init_inverse_dct(cinfo);
++      jinit_inverse_dct(cinfo);
+     else
+       ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+     /* Entropy decoding: either Huffman or arithmetic coding. */
+@@ -720,7 +720,7 @@
+     use_c_buffer = cinfo->inputctl->has_multiple_scans ||
+                    cinfo->buffered_image;
+     if (cinfo->data_precision == 12)
+-      j12init_d_coef_controller(cinfo, use_c_buffer);
++      jinit_d_coef_controller(cinfo, use_c_buffer);
+     else
+       jinit_d_coef_controller(cinfo, use_c_buffer);
+ #else
+@@ -732,11 +732,11 @@
+     if (cinfo->data_precision <= 8)
+       jinit_d_main_controller(cinfo, FALSE /* never need full buffer here */);
+     else if (cinfo->data_precision <= 12)
+-      j12init_d_main_controller(cinfo,
++      jinit_d_main_controller(cinfo,
+                                 FALSE /* never need full buffer here */);
+     else
+ #ifdef D_LOSSLESS_SUPPORTED
+-      j16init_d_main_controller(cinfo,
++      jinit_d_main_controller(cinfo,
+                                 FALSE /* never need full buffer here */);
+ #else
+       ERREXIT1(cinfo, JERR_BAD_PRECISION, cinfo->data_precision);
+--- src/jdtrans.c
++++ src/jdtrans.c
+@@ -131,7 +131,7 @@
+ 
+   /* Always get a full-image coefficient buffer. */
+   if (cinfo->data_precision == 12)
+-    j12init_d_coef_controller(cinfo, TRUE);
++    jinit_d_coef_controller(cinfo, TRUE);
+   else
+     jinit_d_coef_controller(cinfo, TRUE);
+ 
