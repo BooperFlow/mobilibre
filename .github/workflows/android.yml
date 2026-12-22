@@ -1,0 +1,191 @@
+name: Android APK
+
+# One job builds the engine and then the app. A job may run for 6 hours at most, so when the engine
+# does not finish in time the compiler cache is saved and the next round is started automatically.
+on:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: Device architecture
+        type: choice
+        options: [arm64-v8a, armeabi-v7a, x86_64]
+        default: arm64-v8a
+      round:
+        description: Round number (set automatically)
+        default: '1'
+
+permissions:
+  contents: read
+  actions: write # starts the next round
+
+concurrency:
+  group: android-${{ inputs.abi }}
+
+env:
+  TRANSLATIONS_COMMIT: 17fb3698d5e86169d44076f7a992c572f8f780f1
+  CCACHE_DIR: ${{ github.workspace }}/../ccache
+  CCACHE_MAXSIZE: 4G
+  CCACHE_COMPRESSLEVEL: '6'
+  TARBALLS: ${{ github.workspace }}/../tarballs
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    steps:
+      - name: Free disk space
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/julia* \
+            /usr/local/lib/android/sdk/ndk/27.* /usr/local/lib/android/sdk/ndk/30.*
+          df -h /
+
+      - uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends autoconf automake libtool bison flex gperf \
+            nasm ccache pkgconf xsltproc gettext zip unzip patch libcap-dev libpng-dev \
+            python3-dev python3-lxml python3-polib python3-setuptools libarchive-zip-perl
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          mkdir -p "$CCACHE_DIR" "$TARBALLS"
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-${{ inputs.abi }}-${{ github.run_id }}
+          restore-keys: ccache-${{ inputs.abi }}-
+
+      - name: Cache third-party sources
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.TARBALLS }}
+          key: tarballs-${{ hashFiles('engine/download.lst') }}
+
+      - name: Fetch translations
+        run: |
+          langs=$(sed -n 's/^--with-lang=//p' engine/distro-configs/Langs.conf)
+          git init -q engine/translations && cd engine/translations
+          git remote add origin https://gerrit.collaboraoffice.com/translations
+          git sparse-checkout set --no-cone /README $(printf '/source/%s/ ' $langs)
+          git fetch -q --depth 1 origin distro/collabora/co-26.04
+          git checkout -q "$TRANSLATIONS_COMMIT" || git checkout -q FETCH_HEAD
+          rm -rf .git; ls source | wc -l
+
+      - name: Configure engine
+        working-directory: engine
+        run: |
+          case '${{ inputs.abi }}' in
+            arm64-v8a) distro=CPAndroidAarch64 ;;
+            armeabi-v7a) distro=CPAndroid ;;
+            x86_64) distro=CPAndroidX86_64 ;;
+          esac
+          cat > autogen.input <<EOF
+          --with-distro=$distro
+          --with-android-ndk=$ANDROID_HOME/ndk/29.0.14206865
+          --with-android-sdk=$ANDROID_HOME
+          --with-android-package-name=org.mobilibre.office
+          --with-vendor=Mobilibre
+          --disable-dbgutil
+          --disable-debug
+          --enable-ccache
+          --with-parallelism=$(nproc)
+          --with-external-tar=$(realpath "$TARBALLS")
+          EOF
+          ./autogen.sh
+
+      - name: Download third-party sources
+        working-directory: engine
+        run: make fetch > ../fetch.log 2>&1 || { tail -50 ../fetch.log; exit 1; }
+
+      - name: Build engine
+        id: engine
+        working-directory: engine
+        run: |
+          set +e
+          left=$(( JOB_START + 305*60 - $(date +%s) ))
+          timeout --signal=INT --kill-after=120 $left make > ../engine-build.log 2>&1 &
+          pid=$!
+          while kill -0 $pid 2>/dev/null; do
+            sleep 60; n=$((n+1))
+            [ $((n % 10)) = 0 ] && echo "$(date +%T) $(tail -n1 ../engine-build.log | cut -c1-150)"
+          done
+          wait $pid; rc=$?
+          ccache -s; df -h /
+          if [ $rc = 0 ]; then echo "state=done" >> "$GITHUB_OUTPUT"
+          elif [ $rc = 124 ] || [ $rc = 137 ]; then echo "state=timeout" >> "$GITHUB_OUTPUT"
+          else
+            echo "state=failed" >> "$GITHUB_OUTPUT"
+            grep -nE 'error:|\*\*\*|undefined (reference|symbol)' ../engine-build.log | tail -30
+            tail -80 ../engine-build.log
+          fi
+
+      - name: Save compiler cache
+        if: always() && steps.engine.outputs.state != ''
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-${{ inputs.abi }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Start the next round
+        if: steps.engine.outputs.state == 'timeout'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          round=$(( ${{ inputs.round }} + 1 ))
+          [ $round -le 5 ] || { echo "::error::The engine did not finish in 5 rounds"; exit 1; }
+          gh workflow run android.yml --ref '${{ github.ref_name }}' -f abi='${{ inputs.abi }}' -f round=$round
+          echo "Engine not finished yet, round $round started." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop on engine failure
+        if: steps.engine.outputs.state == 'failed'
+        run: exit 1
+
+      - name: Build app
+        if: steps.engine.outputs.state == 'done'
+        run: |
+          set -o pipefail
+          {
+            ./autogen.sh
+            ./configure --enable-androidapp --disable-debug --disable-branding \
+              --with-app-name=Mobilibre --with-vendor=Mobilibre \
+              --with-app-package-name=org.mobilibre.office \
+              --with-android-package-versioncode=26.04.7.1-${{ github.run_number }} \
+              --with-info-url=https://github.com/${{ github.repository }}
+            make -j$(nproc)
+            cd android && ./gradlew --no-daemon assembleRelease
+          } 2>&1 | tee app-build.log
+
+      - name: Sign APK
+        if: steps.engine.outputs.state == 'done'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          bt=$ANDROID_HOME/build-tools/37.0.0
+          mkdir -p out; ks=$RUNNER_TEMP/key.jks
+          printf %s "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          apk=$(find android/build -name '*release*.apk' | head -1)
+          $bt/zipalign -P 16 -f 4 "$apk" out/tmp.apk
+          $bt/apksigner sign --ks "$ks" --ks-pass env:KEYSTORE_PASSWORD \
+            --out out/Mobilibre-${{ inputs.abi }}.apk out/tmp.apk
+          rm -f "$ks" out/tmp.apk out/*.idsig
+          $bt/apksigner verify --print-certs out/*.apk; $bt/aapt2 dump badging out/*.apk | head -5; ls -lh out
+
+      - uses: actions/upload-artifact@v7
+        if: steps.engine.outputs.state == 'done'
+        with:
+          name: Mobilibre-${{ inputs.abi }}
+          path: out/*.apk
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-${{ inputs.abi }}
+          path: '*.log'
+          if-no-files-found: ignore

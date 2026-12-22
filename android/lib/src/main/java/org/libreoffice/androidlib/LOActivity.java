@@ -118,6 +118,10 @@ public class LOActivity extends AppCompatActivity {
     private static final String KEY_INTENT_URI = "intentUri";
     public static final String RECENT_DOCUMENTS_KEY = "RECENT_DOCUMENTS_LIST";
     private static String USER_NAME_KEY = "USER_NAME";
+    /** Which editor layout to use: "auto" (by screen size), "phone", or "full" (the tabbed toolbar). */
+    private static final String INTERFACE_MODE_KEY = "INTERFACE_MODE";
+    private static final String INTERFACE_MODE_PHONE = "phone";
+    private static final String INTERFACE_MODE_FULL = "full";
     public static final String NIGHT_MODE_KEY = "NIGHT_MODE";
 
     private File mTempFile = null;
@@ -1528,7 +1532,7 @@ public class LOActivity extends AppCompatActivity {
         String cacheDir = getApplication().getCacheDir().getAbsolutePath();
         String apkFile = getApplication().getPackageResourcePath();
         AssetManager assetManager = getResources().getAssets();
-        String uiMode = (isLargeScreen() && !isChromeOS()) ? "notebookbar" : "classic";
+        String uiMode = useNotebookbar() ? "notebookbar" : "classic";
         String userName = getPrefs().getString(USER_NAME_KEY, "Guest User");
         initializeEngine(dataDir, cacheDir, apkFile, assetManager, uiMode, userName);
 
@@ -1556,8 +1560,15 @@ public class LOActivity extends AppCompatActivity {
             finalUrlToLoad += "&debug=true";
         }
 
-        if (isLargeScreen() && !isChromeOS())
+        if (useNotebookbar())
             finalUrlToLoad += "&userinterfacemode=notebookbar";
+
+        // An explicit choice also overrides the screen size check on the JavaScript side.
+        final String interfaceMode = getInterfaceMode();
+        if (INTERFACE_MODE_PHONE.equals(interfaceMode))
+            finalUrlToLoad += "&formfactor=phone";
+        else if (INTERFACE_MODE_FULL.equals(interfaceMode))
+            finalUrlToLoad += "&formfactor=tablet";
 
         mDarkModeApplied = isDarkMode();
         if (mDarkModeApplied) {
@@ -1588,6 +1599,22 @@ public class LOActivity extends AppCompatActivity {
 
     static {
         System.loadLibrary("androidapp");
+    }
+
+    /** The layout chosen in the settings; "auto" on ChromeOS, which always has the desktop layout. */
+    private String getInterfaceMode() {
+        return isChromeOS() ? "auto" : getPrefs().getString(INTERFACE_MODE_KEY, "auto");
+    }
+
+    private boolean useNotebookbar() {
+        if (isChromeOS())
+            return false;
+        final String interfaceMode = getInterfaceMode();
+        if (INTERFACE_MODE_FULL.equals(interfaceMode))
+            return true;
+        if (INTERFACE_MODE_PHONE.equals(interfaceMode))
+            return false;
+        return isLargeScreen();
     }
 
     /**

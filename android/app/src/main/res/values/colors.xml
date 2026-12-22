@@ -40,7 +40,9 @@
 
     <color name="toolbar_background">#ffffff</color>
 
-    <color name="drawer_header_background">#5C2983</color>
+    <color name="drawer_header_background">#0F766E</color>
+
+    <color name="launcher_background">#0F766E</color>
 
 </resources>
 

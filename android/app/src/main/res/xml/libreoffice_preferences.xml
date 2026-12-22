@@ -57,6 +57,14 @@
             android:summary="@string/pref_user_name_info"
             android:title="@string/pref_user_name"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:title="@string/pref_interface_mode"
+            android:key="INTERFACE_MODE"
+            android:entries="@array/InterfaceModeNames"
+            android:entryValues="@array/InterfaceModeValues"
+            android:defaultValue="auto"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:title="@string/pref_show_debug_info"
             android:key="ENABLE_SHOW_DEBUG_INFO"

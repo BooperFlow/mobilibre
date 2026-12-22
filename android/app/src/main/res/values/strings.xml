@@ -129,4 +129,8 @@
     <string name="theme_system_default">System default</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
+    <string name="pref_interface_mode">Editor layout</string>
+    <string name="interface_mode_auto">Automatic (by screen size)</string>
+    <string name="interface_mode_phone">Phone: compact toolbar</string>
+    <string name="interface_mode_full">Full: all tabs and commands</string>
 </resources>

@@ -166,13 +166,15 @@ tasks.register('copyUnpackAssets', Copy) {
 
     into('share') {
         from "${coInstdir}/share"
-        // The spelling and hyphenation dictionaries. Hunspell reads them with fopen, so they are
+        // The spelling, hyphenation and thesaurus dictionaries. Hunspell reads them with fopen, so they are
         // unpacked to real files. They are registered by share/registry/dictionaries.xcd.
-        includes = ['dictionaries/dict-de/**', 'dictionaries/dict-en/**', 'dictionaries/dict-es/**', 'dictionaries/dict-fr/**', 'dictionaries/dict-pt-BR/**']
+        includes = ['be', 'de', 'en', 'es', 'fr', 'it', 'pl', 'pt-BR', 'ru', 'uk'].collect { "dictionaries/dict-${it}/**".toString() }
         exclude { FileTreeElement details ->
             !(details.file.isDirectory() ||
                     details.file.name.endsWith('.dic') ||
-                    details.file.name.endsWith('.aff'))
+                    details.file.name.endsWith('.aff') ||
+                    details.file.name.endsWith('.dat') ||
+                    details.file.name.endsWith('.idx'))
         }
     }
 }

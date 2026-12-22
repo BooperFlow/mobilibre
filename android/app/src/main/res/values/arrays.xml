@@ -30,5 +30,15 @@
         <item >@string/sort_largest</item>
         <item >@string/sort_smallest</item>
     </string-array>
+    <string-array name="InterfaceModeNames">
+        <item>@string/interface_mode_auto</item>
+        <item>@string/interface_mode_phone</item>
+        <item>@string/interface_mode_full</item>
+    </string-array>
+    <string-array name="InterfaceModeValues" translatable="false">
+        <item>auto</item>
+        <item>phone</item>
+        <item>full</item>
+    </string-array>
 
 </resources>

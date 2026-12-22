@@ -30,6 +30,11 @@ window.mode = {
 	phoneView: function () {
 		if (!window.detect(window.features.phoneView)) return false;
 
+		// The Android app passes this when the user chose a layout in its settings.
+		const formFactor = window.coolParams?.get('formfactor');
+		if (formFactor === 'phone') return true;
+		if (formFactor === 'tablet') return false;
+
 		return (
 			window.L.Browser.cypressTest || screen.width < 768 || screen.height < 768
 		);
