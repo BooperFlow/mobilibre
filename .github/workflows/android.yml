@@ -1,7 +1,8 @@
 name: Android APK
 
-# One job builds the engine and then the app. A job may run for 6 hours at most, so when the engine
-# does not finish in time the compiler cache is saved and the next round is started automatically.
+# The engine job builds the engine once and keeps the result as a release named after the content of
+# engine/, so later runs skip straight to the app job. A job may run for 6 hours at most: when the
+# engine does not finish in time, the compiler cache is saved and the next round starts by itself.
 on:
   workflow_dispatch:
     inputs:
@@ -15,7 +16,7 @@ on:
         default: '1'
 
 permissions:
-  contents: read
+  contents: write # keeps the built engine as a release
   actions: write # starts the next round
 
 concurrency:
@@ -23,17 +24,40 @@ concurrency:
 
 env:
   TRANSLATIONS_COMMIT: 17fb3698d5e86169d44076f7a992c572f8f780f1
+  # Raise this when the engine has to be built again although engine/ is the same, such as after a
+  # change of its configure options or of the NDK below.
+  ENGINE_REVISION: '1'
   CCACHE_DIR: ${{ github.workspace }}/../ccache
   CCACHE_MAXSIZE: 4G
   CCACHE_COMPRESSLEVEL: '6'
   TARBALLS: ${{ github.workspace }}/../tarballs
 
 jobs:
-  build:
+  engine:
     runs-on: ubuntu-24.04
     timeout-minutes: 358
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      ready: ${{ steps.find.outputs.found == 'true' || steps.keep.outcome == 'success' }}
     steps:
+      - uses: actions/checkout@v7
+
+      - name: Look for a built engine
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key=$(echo "$(git rev-parse HEAD:engine) $TRANSLATIONS_COMMIT $ENGINE_REVISION" | sha256sum | cut -c1-12)
+          tag="engine-${{ inputs.abi }}-$key"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx engine.tar.zst; then
+            echo "found=true" >> "$GITHUB_OUTPUT"; echo "Using $tag" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Free disk space
+        if: steps.find.outputs.found != 'true'
         run: |
           echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
@@ -41,9 +65,8 @@ jobs:
             /usr/local/lib/android/sdk/ndk/27.* /usr/local/lib/android/sdk/ndk/30.*
           df -h /
 
-      - uses: actions/checkout@v7
-
       - name: Install build tools
+        if: steps.find.outputs.found != 'true'
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy --no-install-recommends autoconf automake libtool bison flex gperf \
@@ -54,6 +77,7 @@ jobs:
           mkdir -p "$CCACHE_DIR" "$TARBALLS"
 
       - name: Restore compiler cache
+        if: steps.find.outputs.found != 'true'
         uses: actions/cache/restore@v6
         with:
           path: ${{ env.CCACHE_DIR }}
@@ -61,12 +85,14 @@ jobs:
           restore-keys: ccache-${{ inputs.abi }}-
 
       - name: Cache third-party sources
+        if: steps.find.outputs.found != 'true'
         uses: actions/cache@v6
         with:
           path: ${{ env.TARBALLS }}
           key: tarballs-${{ hashFiles('engine/download.lst') }}
 
       - name: Fetch translations
+        if: steps.find.outputs.found != 'true'
         run: |
           langs=$(sed -n 's/^--with-lang=//p' engine/distro-configs/Langs.conf)
           git init -q engine/translations && cd engine/translations
@@ -77,6 +103,7 @@ jobs:
           rm -rf .git; ls source | wc -l
 
       - name: Configure engine
+        if: steps.find.outputs.found != 'true'
         working-directory: engine
         run: |
           case '${{ inputs.abi }}' in
@@ -99,15 +126,17 @@ jobs:
           ./autogen.sh
 
       - name: Download third-party sources
+        if: steps.find.outputs.found != 'true'
         working-directory: engine
         run: make fetch > ../fetch.log 2>&1 || { tail -50 ../fetch.log; exit 1; }
 
       - name: Build engine
+        if: steps.find.outputs.found != 'true'
         id: engine
         working-directory: engine
         run: |
           set +e
-          left=$(( JOB_START + 305*60 - $(date +%s) ))
+          left=$(( JOB_START + 325*60 - $(date +%s) ))
           timeout --signal=INT --kill-after=120 $left make > ../engine-build.log 2>&1 &
           pid=$!
           while kill -0 $pid 2>/dev/null; do
@@ -141,12 +170,73 @@ jobs:
           gh workflow run android.yml --ref '${{ github.ref_name }}' -f abi='${{ inputs.abi }}' -f round=$round
           echo "Engine not finished yet, round $round started." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Keep the built engine
+        id: keep
+        if: steps.engine.outputs.state == 'done'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.find.outputs.tag }}
+        run: |
+          # What configure.ac and CMakeLists.txt.in of the app read from the engine build tree.
+          lib=workdir/LinkTarget/StaticLibrary
+          tar -C engine -I 'zstd -10 -T0' -cf engine.tar.zst \
+            config_host.mk config_host_lang.mk instdir android/jniLibs \
+            workdir/UnpackedTarball/{libpng,poco,zstd} \
+            $lib/liblibpng.a $lib/libPoco{Foundation,JSON,Net,Util,XML}.a $lib/libexpat.a $lib/libzstd.a
+          ls -lh engine.tar.zst
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease \
+            --target "$GITHUB_SHA" --title "Built engine, ${{ inputs.abi }}" \
+            --notes "Intermediate build result for the Android APK workflow, not an app to install. Built from engine/ at $GITHUB_SHA."
+          gh release upload "$TAG" engine.tar.zst --clobber
+
       - name: Stop on engine failure
         if: steps.engine.outputs.state == 'failed'
         run: exit 1
 
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-engine-${{ inputs.abi }}
+          path: |
+            *.log
+            engine/config.log
+            engine/CONF-FOR-BUILD/config.log
+          if-no-files-found: ignore
+
+  app:
+    needs: engine
+    if: needs.engine.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends autoconf automake libtool pkgconf gettext \
+            zstd libcap-dev libpng-dev python3-lxml python3-polib python3-setuptools
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch translations
+        run: |
+          langs=$(sed -n 's/^--with-lang=//p' engine/distro-configs/Langs.conf)
+          git init -q engine/translations && cd engine/translations
+          git remote add origin https://gerrit.collaboraoffice.com/translations
+          git sparse-checkout set --no-cone /README $(printf '/source/%s/ ' $langs)
+          git fetch -q --depth 1 origin distro/collabora/co-26.04
+          git checkout -q "$TRANSLATIONS_COMMIT" || git checkout -q FETCH_HEAD
+          rm -rf .git; ls source | wc -l
+
+      - name: Unpack the engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download '${{ needs.engine.outputs.tag }}' -p engine.tar.zst
+          tar -C engine -I zstd -xf engine.tar.zst && rm engine.tar.zst
+
       - name: Build app
-        if: steps.engine.outputs.state == 'done'
         run: |
           set -o pipefail
           {
@@ -161,7 +251,6 @@ jobs:
           } 2>&1 | tee app-build.log
 
       - name: Sign APK
-        if: steps.engine.outputs.state == 'done'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -177,7 +266,6 @@ jobs:
           $bt/apksigner verify --print-certs out/*.apk; $bt/aapt2 dump badging out/*.apk | head -5; ls -lh out
 
       - uses: actions/upload-artifact@v7
-        if: steps.engine.outputs.state == 'done'
         with:
           name: Mobilibre-${{ inputs.abi }}
           path: out/*.apk
@@ -186,9 +274,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: logs-${{ inputs.abi }}
+          name: logs-app-${{ inputs.abi }}
           path: |
             *.log
-            engine/config.log
-            engine/CONF-FOR-BUILD/config.log
           if-no-files-found: ignore
