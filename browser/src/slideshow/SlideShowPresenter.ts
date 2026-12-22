@@ -1382,10 +1382,34 @@ class SlideShowPresenter {
 	}
 
 	// The Qt and macOS shells play the slideshow in their own window, leaving
-	// the document window in place. The Windows shell takes the document window
+	// the document window in place. So does Android when there is an external
+	// display to play it on. The Windows shell takes the document window
 	// full screen instead.
 	_shellOpensSlideshowWindow(): boolean {
-		return !!(window.ThisIsTheQtApp || window.ThisIsTheMacOSApp);
+		return !!(
+			window.ThisIsTheQtApp ||
+			window.ThisIsTheMacOSApp ||
+			this.getExternalDisplaySize()
+		);
+	}
+
+	// The size in physical pixels of the external display that the Android shell
+	// plays the slide show on, or null when the show stays on the device.
+	getExternalDisplaySize(): [number, number] | null {
+		if (!window.ThisIsTheAndroidApp) return null;
+		const size = window.COOLMessageHandler?.getPresentationDisplaySize?.();
+		const match = /^(\d+)x(\d+)$/.exec(size ?? '');
+		return match ? [Number(match[1]), Number(match[2])] : null;
+	}
+
+	// The size to draw the slides for, in CSS pixels of the document window like
+	// window.screen, so that callers scale both by devicePixelRatio.
+	getShowScreenSize(): [number, number] {
+		const external =
+			this._slideShowInSeparateWindow ? this.getExternalDisplaySize() : null;
+		if (!external) return [window.screen.width, window.screen.height];
+		const dpr = window.devicePixelRatio || 1;
+		return [external[0] / dpr, external[1] / dpr];
 	}
 
 	_doInWindowPresentation(showSwitchMonitors: boolean) {
@@ -1406,6 +1430,9 @@ class SlideShowPresenter {
 		this._slideShowInSeparateWindow = !!separateWindowOpen;
 
 		if (separateWindowOpen) {
+			// The Android shell does not get the address of the window.
+			if (window.ThisIsTheAndroidApp)
+				window.COOLMessageHandler!.expectPresentationWindow('show');
 			// The fragment names the window's role to the shell. Read in
 			// qt/WebView.cpp claimChildWindow and macos ViewController.swift
 			// webView(_:createWebViewWith:). Keep these in sync.

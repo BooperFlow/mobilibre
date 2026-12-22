@@ -320,6 +320,11 @@ class UIManager extends window.L.Control {
 	 * Determines whether to use notebookbar mode based on user preferences.
 	 */
 	shouldUseNotebookbarMode(): boolean {
+		// The Android app chooses the layout for each document it opens, so what was stored for the
+		// last one does not count.
+		if (window.ThisIsTheAndroidApp && window.coolParams.get('formfactor'))
+			return window.userInterfaceMode !== 'classic';
+
 		const forceCompact = window.prefs.get('compactMode', null); // getBoolean() does not accept null as the default value
 		// all other cases should default to notebookbar
 		const shouldUseClassic = (window.userInterfaceMode === 'classic' && forceCompact == null) || forceCompact === 'true';
@@ -1257,7 +1262,7 @@ class UIManager extends window.L.Control {
 		// The ruler exists once initializeRuler has run, on desktop and tablet in
 		// edit mode.
 		if (app.UI.horizontalRuler) {
-			const show = this.getBooleanDocTypePref('ShowRuler', window.mode.isCODesktop());
+			const show = this.getBooleanDocTypePref('ShowRuler', window.mode.isCODesktop() || window.mode.isDesktopLayoutChosen());
 			if (show !== this.isRulerVisible()) {
 				if (show) this.showRuler();
 				else this.hideRuler();
@@ -1587,7 +1592,7 @@ class UIManager extends window.L.Control {
 	 */
 	initializeRuler(): void {
 		if ((window.mode.tabletView() || window.mode.desktopView()) && !app.isReadOnly()) {
-			var defaultShowRuler = window.mode.isCODesktop();
+			var defaultShowRuler = window.mode.isCODesktop() || window.mode.isDesktopLayoutChosen();
 			var showRuler = this.getBooleanDocTypePref('ShowRuler', defaultShowRuler);
 			var interactiveRuler = this.map.isEditMode();
 			// Call the static method from the Ruler class

@@ -16,6 +16,7 @@ interface Window {
 		tabletView(): boolean;
 		isTablet(): boolean;
 		isCODesktop(): boolean;
+		isDesktopLayoutChosen(): boolean;
 		desktopView(): boolean;
 		isDesktop(): boolean;
 		isInteractivePreview(): boolean;
@@ -33,7 +34,7 @@ window.mode = {
 		// The Android app passes this when the user chose a layout in its settings.
 		const formFactor = window.coolParams?.get('formfactor');
 		if (formFactor === 'phone') return true;
-		if (formFactor === 'tablet') return false;
+		if (formFactor === 'tablet' || formFactor === 'desktop') return false;
 
 		return (
 			window.L.Browser.cypressTest || screen.width < 768 || screen.height < 768
@@ -49,6 +50,7 @@ window.mode = {
 	get tabletView() {
 		return () => {
 			if (!window.detect(window.features.tabletView)) return false;
+			if (this.isDesktopLayoutChosen()) return false;
 
 			return !this.phoneView();
 		};
@@ -60,6 +62,11 @@ window.mode = {
 		return window.detect(
 			Platform.APP_MAC | Platform.APP_LINUX | Platform.APP_WINDOWS,
 		);
+	},
+	// The Android app opened the document in the layout of the desktop office, because a keyboard
+	// is attached to a device held sideways or because the user chose it.
+	isDesktopLayoutChosen: function () {
+		return window.coolParams?.get('formfactor') === 'desktop';
 	},
 	get desktopView() {
 		return () => {

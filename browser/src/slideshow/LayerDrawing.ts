@@ -1114,8 +1114,9 @@ class LayerDrawing {
 		// tier selection matches the display's physical pixels and the canvas
 		// backing store isn't upscaled by CSS on HiDPI screens.
 		const dpr = window.devicePixelRatio || 1;
-		const viewWidth = window.screen.width * dpr;
-		const viewHeight = window.screen.height * dpr;
+		const [screenWidth, screenHeight] = this.helper.getShowScreenSize();
+		const viewWidth = screenWidth * dpr;
+		const viewHeight = screenHeight * dpr;
 		this.computeResolution(viewWidth, viewHeight);
 	}
 

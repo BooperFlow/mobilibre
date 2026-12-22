@@ -34,11 +34,13 @@
         <item>@string/interface_mode_auto</item>
         <item>@string/interface_mode_phone</item>
         <item>@string/interface_mode_full</item>
+        <item>@string/interface_mode_desktop</item>
     </string-array>
     <string-array name="InterfaceModeValues" translatable="false">
         <item>auto</item>
         <item>phone</item>
         <item>full</item>
+        <item>desktop</item>
     </string-array>
 
 </resources>

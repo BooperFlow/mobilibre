@@ -237,8 +237,12 @@ class PresenterConsole {
 	}
 
 	_openPresenterWindow() {
+		// The Android shell does not get the address of the window.
+		if (window.ThisIsTheAndroidApp)
+			window.COOLMessageHandler.expectPresentationWindow('console');
 		const windowopen =
-			window.mode.isCODesktop() && window.origOpen ?
+			(window.mode.isCODesktop() || window.ThisIsTheAndroidApp) &&
+			window.origOpen ?
 				window.origOpen
 			:	window.open;
 		// The fragment names the window's role to the shell. Read in
@@ -1586,11 +1590,45 @@ class PresenterConsole {
 		}
 	}
 
+	// A phone held upright is too narrow for two columns, so there the next slide and the notes
+	// go below the current slide.
+	_applyOrientation() {
+		if (!window.ThisIsTheAndroidApp) {
+			return;
+		}
+		const doc = this._proxyPresenter.document;
+		const upright =
+			this._proxyPresenter.innerWidth < this._proxyPresenter.innerHeight;
+
+		doc.querySelector('#presentation-content').style.flexDirection =
+			upright ? 'column' : 'row';
+		doc.querySelector('#presentation-content').style.gap =
+			upright ? '1vh' : '3vw';
+		this._first.style.flex = upright ? '3 1 0' : '1';
+		this._first.style.minHeight = '0';
+		this._first.style.marginTop = upright ? '0' : '1vh';
+		this._first.style.marginLeft = upright ? '3vw' : '2vw';
+		this._second.style.flex = upright ? '2 1 0' : '1';
+		this._second.style.minHeight = '0';
+		this._second.style.marginTop = upright ? '0' : '1vh';
+		this._second.style.marginLeft = upright ? '3vw' : '0';
+		doc.querySelector('#notes-separator').style.margin =
+			upright ? '0 3vw' : '2vh 0vw';
+		doc.querySelector('#current-slide-container').style.width =
+			upright ? '94vw' : '56vw';
+		doc.querySelector('#next-slide-container').style.width =
+			upright ? '94vw' : '32vw';
+		this._notes.style.width = '100%';
+		this._notes.style.height = upright ? '45%' : '40vh';
+		this._notesBaseFontSize = 18;
+	}
+
 	_onResize() {
 		if (!this._proxyPresenter) {
 			return;
 		}
 
+		this._applyOrientation();
 		this._proxyPresenter.clearTimeout(this._resizeTimeout);
 		this._resizeSlideView('current-slide-container', 'current-presentation');
 		this._resizeSlideView('next-slide-container', 'next-presentation');

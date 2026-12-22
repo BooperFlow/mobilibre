@@ -130,7 +130,10 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
     <string name="pref_interface_mode">Editor layout</string>
-    <string name="interface_mode_auto">Automatic (by screen size)</string>
+    <string name="interface_mode_auto">Automatic (by screen and keyboard)</string>
     <string name="interface_mode_phone">Phone: compact toolbar</string>
     <string name="interface_mode_full">Full: all tabs and commands</string>
+    <string name="pref_external_display">Slide show on external display</string>
+    <string name="pref_external_display_summary">Slides play on the connected display; the notes, timer and next slide stay on this device</string>
+    <string name="interface_mode_desktop">LibreOffice: menu, toolbars and sidebar</string>
 </resources>

@@ -1232,8 +1232,7 @@ class VectorCompositor extends SlideCompositor {
 	// The canvas takes the display resolution, fitted to the slide aspect ratio.
 	private _computeCanvasSize(): [number, number] {
 		const [width, height] = this.computeLayerResolution(
-			window.screen.width,
-			window.screen.height,
+			...this._slideShowPresenter.getShowScreenSize(),
 		);
 		return this.computeLayerSize(width, height);
 	}

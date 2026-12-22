@@ -1031,10 +1031,14 @@ class Dispatcher {
 		}
 
 		this.updatePresentationLeader(isWelcomePresentation);
-		if (
-			!isWelcomePresentation &&
-			app.map.uiManager.shouldShowPresenterConsole()
-		)
+		// On Android the console needs an external display for the slides. When there is one, a
+		// full screen show always goes to it, with the console on the device.
+		const showPresenterConsole =
+			window.ThisIsTheAndroidApp ?
+				!inWindow &&
+				app.map.slideShowPresenter.getExternalDisplaySize() !== null
+			:	app.map.uiManager.shouldShowPresenterConsole();
+		if (!isWelcomePresentation && showPresenterConsole)
 			app.map.fire('newpresentinconsole', {
 				startSlideNumber,
 				inDocumentWindow: inWindow,

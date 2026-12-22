@@ -66,6 +66,12 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
+            android:title="@string/pref_external_display"
+            android:key="SLIDESHOW_ON_EXTERNAL_DISPLAY"
+            android:summary="@string/pref_external_display_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
             android:title="@string/pref_show_debug_info"
             android:key="ENABLE_SHOW_DEBUG_INFO"
             android:summary="@string/pref_show_debug_info_summary"

@@ -31,6 +31,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Message;
 import android.preference.PreferenceManager;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
@@ -97,6 +98,8 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.google.android.material.snackbar.Snackbar;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -118,10 +121,14 @@ public class LOActivity extends AppCompatActivity {
     private static final String KEY_INTENT_URI = "intentUri";
     public static final String RECENT_DOCUMENTS_KEY = "RECENT_DOCUMENTS_LIST";
     private static String USER_NAME_KEY = "USER_NAME";
-    /** Which editor layout to use: "auto" (by screen size), "phone", or "full" (the tabbed toolbar). */
+    /**
+     * Which editor layout to use: "auto", "phone", "full" (the tabbed toolbar) or "desktop" (the
+     * menu bar, toolbars and sidebar of LibreOffice on a computer). See wantedLayout().
+     */
     private static final String INTERFACE_MODE_KEY = "INTERFACE_MODE";
-    private static final String INTERFACE_MODE_PHONE = "phone";
-    private static final String INTERFACE_MODE_FULL = "full";
+    /** How long the keyboard and the orientation have to stay before a switch is offered. */
+    private static final int LAYOUT_SWITCH_DELAY_MS = 1000;
+    private static final int LAYOUT_SNACKBAR_MS = 10000;
     public static final String NIGHT_MODE_KEY = "NIGHT_MODE";
 
     private File mTempFile = null;
@@ -170,6 +177,13 @@ public class LOActivity extends AppCompatActivity {
     private boolean mIsEditModeActive = false;
     /// True while a slide show is on screen in the WebView.
     private volatile boolean mSlideShowActive = false;
+
+    /// The layout the document on screen was opened in.
+    private Layout mAppliedLayout = null;
+    private Snackbar mLayoutSnackbar = null;
+
+    /// Places the windows of a slide show that plays on an external display.
+    private volatile PresentationWindows mPresentationWindows = null;
 
     /// True while a physical keyboard is attached and can be typed on. Written on the main thread
     /// and read on the thread that serves the JavaScript bridge, so it is volatile.
@@ -367,6 +381,7 @@ public class LOActivity extends AppCompatActivity {
 
         mHardwareKeyboardAttached = attached;
         Log.i(TAG, "Hardware keyboard " + (attached ? "attached" : "detached"));
+        offerLayoutSwitch();
 
         if (documentLoaded)
             callFakeWebsocketOnMessage(attached ? "mobile: hardwarekeyboardattached"
@@ -472,6 +487,7 @@ public class LOActivity extends AppCompatActivity {
     public void onConfigurationChanged(@NonNull Configuration newConfiguration) {
         super.onConfigurationChanged(newConfiguration);
         updateHardwareKeyboardState();
+        offerLayoutSwitch();
         updateDarkMode();
     }
 
@@ -655,6 +671,9 @@ public class LOActivity extends AppCompatActivity {
 
             SystemClipboard.initialize(this);
 
+            if (!isChromeOS())
+                mPresentationWindows = new PresentationWindows(this, mWebView, sPrefs, getMainHandler());
+
             mWebView.setWebChromeClient(new WebChromeClient() {
                 @Override
                 public boolean onShowFileChooser(WebView mWebView, ValueCallback<Uri[]> filePathCallback, WebChromeClient.FileChooserParams fileChooserParams) {
@@ -675,6 +694,12 @@ public class LOActivity extends AppCompatActivity {
                         return false;
                     }
                     return true;
+                }
+
+                @Override
+                public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                    final PresentationWindows windows = mPresentationWindows;
+                    return windows != null && windows.createWindow(resultMsg);
                 }
 
                 @Override
@@ -1183,10 +1208,16 @@ public class LOActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        getMainHandler().removeCallbacks(mOfferLayoutSwitch);
         stopWatchingForHardwareKeyboard();
 
         if (sForegroundActivity.get() == this)
             sForegroundActivity = new WeakReference<>(null);
+
+        if (mPresentationWindows != null) {
+            mPresentationWindows.destroy();
+            mPresentationWindows = null;
+        }
 
         if (mWebView != null) {
             // Remove the webview from the hierarchy & destroy
@@ -1532,7 +1563,8 @@ public class LOActivity extends AppCompatActivity {
         String cacheDir = getApplication().getCacheDir().getAbsolutePath();
         String apkFile = getApplication().getPackageResourcePath();
         AssetManager assetManager = getResources().getAssets();
-        String uiMode = useNotebookbar() ? "notebookbar" : "classic";
+        mAppliedLayout = wantedLayout();
+        String uiMode = mAppliedLayout == Layout.FULL ? "notebookbar" : "classic";
         String userName = getPrefs().getString(USER_NAME_KEY, "Guest User");
         initializeEngine(dataDir, cacheDir, apkFile, assetManager, uiMode, userName);
 
@@ -1560,15 +1592,20 @@ public class LOActivity extends AppCompatActivity {
             finalUrlToLoad += "&debug=true";
         }
 
-        if (useNotebookbar())
-            finalUrlToLoad += "&userinterfacemode=notebookbar";
-
-        // An explicit choice also overrides the screen size check on the JavaScript side.
-        final String interfaceMode = getInterfaceMode();
-        if (INTERFACE_MODE_PHONE.equals(interfaceMode))
-            finalUrlToLoad += "&formfactor=phone";
-        else if (INTERFACE_MODE_FULL.equals(interfaceMode))
-            finalUrlToLoad += "&formfactor=tablet";
+        // The form factor overrides the screen size check on the JavaScript side.
+        if (!isChromeOS()) {
+            switch (mAppliedLayout) {
+                case PHONE:
+                    finalUrlToLoad += "&formfactor=phone";
+                    break;
+                case FULL:
+                    finalUrlToLoad += "&userinterfacemode=notebookbar&formfactor=tablet";
+                    break;
+                case DESKTOP:
+                    finalUrlToLoad += "&userinterfacemode=classic&formfactor=desktop";
+                    break;
+            }
+        }
 
         mDarkModeApplied = isDarkMode();
         if (mDarkModeApplied) {
@@ -1601,20 +1638,66 @@ public class LOActivity extends AppCompatActivity {
         System.loadLibrary("androidapp");
     }
 
-    /** The layout chosen in the settings; "auto" on ChromeOS, which always has the desktop layout. */
-    private String getInterfaceMode() {
-        return isChromeOS() ? "auto" : getPrefs().getString(INTERFACE_MODE_KEY, "auto");
+    /** The layouts the editor can have. */
+    private enum Layout { PHONE, FULL, DESKTOP }
+
+    /**
+     * The layout the settings ask for right now. Unless one is chosen there, a keyboard on a device
+     * held sideways gives the desktop layout, and otherwise the size of the screen decides.
+     */
+    private Layout wantedLayout() {
+        if (isChromeOS())
+            return Layout.DESKTOP;
+        switch (getPrefs().getString(INTERFACE_MODE_KEY, "auto")) {
+            case "phone": return Layout.PHONE;
+            case "full": return Layout.FULL;
+            case "desktop": return Layout.DESKTOP;
+        }
+        final boolean landscape = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        if (mHardwareKeyboardAttached && landscape)
+            return Layout.DESKTOP;
+        return isLargeScreen() ? Layout.FULL : Layout.PHONE;
     }
 
-    private boolean useNotebookbar() {
-        if (isChromeOS())
-            return false;
-        final String interfaceMode = getInterfaceMode();
-        if (INTERFACE_MODE_FULL.equals(interfaceMode))
-            return true;
-        if (INTERFACE_MODE_PHONE.equals(interfaceMode))
-            return false;
-        return isLargeScreen();
+    /**
+     * Offer to switch when a keyboard or a turn of the device asks for another layout than the
+     * document was opened in. The switch opens the document again, so it is left to the user.
+     */
+    private void offerLayoutSwitch() {
+        getMainHandler().removeCallbacks(mOfferLayoutSwitch);
+        getMainHandler().postDelayed(mOfferLayoutSwitch, LAYOUT_SWITCH_DELAY_MS);
+    }
+
+    private final Runnable mOfferLayoutSwitch = () -> {
+        final Layout wanted = wantedLayout();
+        // Only the desktop layout comes and goes with the keyboard and the orientation.
+        final boolean switchNeeded = documentLoaded && !mSlideShowActive && mAppliedLayout != null
+                && wanted != mAppliedLayout
+                && (wanted == Layout.DESKTOP || mAppliedLayout == Layout.DESKTOP);
+        if (mLayoutSnackbar != null) {
+            mLayoutSnackbar.dismiss();
+            mLayoutSnackbar = null;
+        }
+        if (!switchNeeded)
+            return;
+
+        mLayoutSnackbar = Snackbar.make(findViewById(android.R.id.content),
+                wanted == Layout.DESKTOP ? R.string.switch_to_desktop_layout
+                                         : R.string.switch_to_touch_layout,
+                LAYOUT_SNACKBAR_MS);
+        mLayoutSnackbar.setAction(R.string.switch_layout, v -> reopenDocument());
+        mLayoutSnackbar.show();
+    };
+
+    /** Close the document, which saves it, and open it again in the layout wanted now. */
+    private void reopenDocument() {
+        final Intent reopenIntent = new Intent(getIntent());
+        reopenIntent.setClass(this, LOActivity.class);
+        closeDocumentThen(() -> {
+            finish();
+            startActivity(reopenIntent);
+        });
     }
 
     /**
@@ -1722,6 +1805,27 @@ public class LOActivity extends AppCompatActivity {
     @JavascriptInterface
     public boolean hasHardwareKeyboard() {
         return mHardwareKeyboardAttached;
+    }
+
+    /**
+     * Tell the JavaScript side the size of the external display that a slide show goes to, as
+     * "WIDTHxHEIGHT" in pixels. Empty when there is none, or when the user turned this off.
+     */
+    @JavascriptInterface
+    public String getPresentationDisplaySize() {
+        final PresentationWindows windows = mPresentationWindows;
+        return windows == null ? "" : windows.getDisplaySize();
+    }
+
+    /**
+     * The JavaScript side is about to open a window: "show" for the slides on the external display,
+     * or "console" for the presenter console on the device. Any other window stays blocked.
+     */
+    @JavascriptInterface
+    public void expectPresentationWindow(String role) {
+        final PresentationWindows windows = mPresentationWindows;
+        if (windows != null)
+            windows.expectWindow(role);
     }
 
     /**
@@ -2103,6 +2207,10 @@ public class LOActivity extends AppCompatActivity {
                         break;
                     case "off":
                         mSlideShowActive = false;
+                        runOnUiThread(() -> {
+                            if (mPresentationWindows != null)
+                                mPresentationWindows.onSlideShowEnded();
+                        });
                         break;
                 }
                 return false;

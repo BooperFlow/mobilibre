@@ -18,6 +18,8 @@ interface COOLMessageHandler {
 	postMobileDebug: (message: string) => void;
 	isChromeOS: () => boolean;
 	hasHardwareKeyboard: () => boolean;
+	getPresentationDisplaySize: () => string;
+	expectPresentationWindow: (role: 'show' | 'console') => void;
 }
 
 interface Window {

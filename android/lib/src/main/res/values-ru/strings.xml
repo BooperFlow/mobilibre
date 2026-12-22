@@ -32,4 +32,7 @@
     <string name="webview_too_old_message">%1$s показывает документы с помощью компонента WebView этого устройства, но его версия слишком старая.\n\nУстановлено: %2$s, версия %3$d\nТребуется: версия %4$d или новее\n\nПроверьте, доступно ли обновление. Если нет, это устройство не сможет открывать документы с помощью %1$s.</string>
     <string name="webview_update">Проверить обновления</string>
     <string name="webview_too_old_close">Закрыть</string>
+    <string name="switch_to_desktop_layout">Клавиатура подключена. Включить вид настольного LibreOffice?</string>
+    <string name="switch_to_touch_layout">Вернуться к сенсорному виду?</string>
+    <string name="switch_layout">Переключить</string>
 </resources>

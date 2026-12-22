@@ -104,6 +104,10 @@ class LayersCompositor extends SlideCompositor {
 		];
 	}
 
+	public getShowScreenSize(): [number, number] {
+		return this._slideShowPresenter.getShowScreenSize();
+	}
+
 	public computeLayerResolution(
 		width: number,
 		height: number,
