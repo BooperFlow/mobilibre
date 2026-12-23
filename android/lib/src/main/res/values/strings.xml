@@ -35,6 +35,7 @@
     <string name="ask_for_convert_odf">Confirm File Format</string>
     <string name="convert_odf_message">This document may contain formatting or content that cannot be saved in the currently selected file format \"Text\".</string>
     <string name="switch_to_desktop_layout">Keyboard connected. Use the LibreOffice desktop layout?</string>
+    <string name="switch_to_desktop_layout_display">External display connected. Use the LibreOffice desktop layout?</string>
     <string name="switch_to_touch_layout">Go back to the touch layout?</string>
     <string name="switch_layout">Switch</string>
 </resources>

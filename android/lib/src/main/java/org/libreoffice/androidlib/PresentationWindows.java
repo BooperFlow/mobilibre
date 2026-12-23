@@ -77,17 +77,17 @@ class PresentationWindows {
     private final DisplayManager.DisplayListener mDisplayListener = new DisplayManager.DisplayListener() {
         @Override
         public void onDisplayAdded(int displayId) {
-            updateDisplay();
+            onDisplaysChanged();
         }
 
         @Override
         public void onDisplayRemoved(int displayId) {
-            updateDisplay();
+            onDisplaysChanged();
         }
 
         @Override
         public void onDisplayChanged(int displayId) {
-            updateDisplay();
+            onDisplaysChanged();
         }
     };
 
@@ -113,9 +113,29 @@ class PresentationWindows {
         closeAll();
     }
 
-    @SuppressWarnings("deprecation") // getDefaultDisplay() and getRealSize() have no replacement before API 30
+    /** An external display also asks for the desktop layout, see LOActivity.wantedLayout(). */
+    private void onDisplaysChanged() {
+        final boolean had = mDisplay != null;
+        updateDisplay();
+        if (had != (mDisplay != null)) {
+            Log.i(TAG, "External display " + (had ? "removed" : "connected"));
+            mActivity.offerLayoutSwitch();
+        }
+    }
+
+    /** True with an external display connected, also when the document itself is on it. */
+    boolean hasExternalDisplay() {
+        return mDisplay != null || getOwnDisplayId() != Display.DEFAULT_DISPLAY;
+    }
+
+    @SuppressWarnings("deprecation") // getDefaultDisplay() has no replacement before API 30
+    private int getOwnDisplayId() {
+        return mActivity.getWindowManager().getDefaultDisplay().getDisplayId();
+    }
+
+    @SuppressWarnings("deprecation") // getRealSize() has no replacement before API 30
     private void updateDisplay() {
-        final int ownDisplay = mActivity.getWindowManager().getDefaultDisplay().getDisplayId();
+        final int ownDisplay = getOwnDisplayId();
         Display found = null;
         for (Display display : mDisplayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
             if (display.isValid() && display.getDisplayId() != ownDisplay) {

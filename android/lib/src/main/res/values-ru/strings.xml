@@ -33,6 +33,7 @@
     <string name="webview_update">Проверить обновления</string>
     <string name="webview_too_old_close">Закрыть</string>
     <string name="switch_to_desktop_layout">Клавиатура подключена. Включить вид настольного LibreOffice?</string>
+    <string name="switch_to_desktop_layout_display">Внешний экран подключён. Включить вид настольного LibreOffice?</string>
     <string name="switch_to_touch_layout">Вернуться к сенсорному виду?</string>
     <string name="switch_layout">Переключить</string>
 </resources>

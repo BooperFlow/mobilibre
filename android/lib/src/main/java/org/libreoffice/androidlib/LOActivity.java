@@ -181,6 +181,8 @@ public class LOActivity extends AppCompatActivity {
     /// The layout the document on screen was opened in.
     private Layout mAppliedLayout = null;
     private Snackbar mLayoutSnackbar = null;
+    /// Set when another layout was wanted during a slide show, to offer it once the show is over.
+    private boolean mLayoutOfferPending = false;
 
     /// Places the windows of a slide show that plays on an external display.
     private volatile PresentationWindows mPresentationWindows = null;
@@ -1642,8 +1644,9 @@ public class LOActivity extends AppCompatActivity {
     private enum Layout { PHONE, FULL, DESKTOP }
 
     /**
-     * The layout the settings ask for right now. Unless one is chosen there, a keyboard on a device
-     * held sideways gives the desktop layout, and otherwise the size of the screen decides.
+     * The layout the settings ask for right now. Unless one is chosen there, a keyboard or an
+     * external display on a device held sideways gives the desktop layout, and otherwise the size
+     * of the screen decides.
      */
     private Layout wantedLayout() {
         if (isChromeOS())
@@ -1655,23 +1658,29 @@ public class LOActivity extends AppCompatActivity {
         }
         final boolean landscape = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_LANDSCAPE;
-        if (mHardwareKeyboardAttached && landscape)
+        if ((mHardwareKeyboardAttached || hasExternalDisplay()) && landscape)
             return Layout.DESKTOP;
         return isLargeScreen() ? Layout.FULL : Layout.PHONE;
     }
 
+    private boolean hasExternalDisplay() {
+        return mPresentationWindows != null && mPresentationWindows.hasExternalDisplay();
+    }
+
     /**
-     * Offer to switch when a keyboard or a turn of the device asks for another layout than the
-     * document was opened in. The switch opens the document again, so it is left to the user.
+     * Offer to switch when a keyboard, an external display or a turn of the device asks for another
+     * layout than the document was opened in. The switch opens the document again, so it is left to
+     * the user.
      */
-    private void offerLayoutSwitch() {
+    void offerLayoutSwitch() {
         getMainHandler().removeCallbacks(mOfferLayoutSwitch);
         getMainHandler().postDelayed(mOfferLayoutSwitch, LAYOUT_SWITCH_DELAY_MS);
     }
 
     private final Runnable mOfferLayoutSwitch = () -> {
         final Layout wanted = wantedLayout();
-        // Only the desktop layout comes and goes with the keyboard and the orientation.
+        mLayoutOfferPending = mSlideShowActive;
+        // Only the desktop layout comes and goes with the keyboard, the display and the orientation.
         final boolean switchNeeded = documentLoaded && !mSlideShowActive && mAppliedLayout != null
                 && wanted != mAppliedLayout
                 && (wanted == Layout.DESKTOP || mAppliedLayout == Layout.DESKTOP);
@@ -1682,10 +1691,14 @@ public class LOActivity extends AppCompatActivity {
         if (!switchNeeded)
             return;
 
-        mLayoutSnackbar = Snackbar.make(findViewById(android.R.id.content),
-                wanted == Layout.DESKTOP ? R.string.switch_to_desktop_layout
-                                         : R.string.switch_to_touch_layout,
-                LAYOUT_SNACKBAR_MS);
+        final int offer;
+        if (wanted != Layout.DESKTOP)
+            offer = R.string.switch_to_touch_layout;
+        else if (hasExternalDisplay())
+            offer = R.string.switch_to_desktop_layout_display;
+        else
+            offer = R.string.switch_to_desktop_layout;
+        mLayoutSnackbar = Snackbar.make(findViewById(android.R.id.content), offer, LAYOUT_SNACKBAR_MS);
         mLayoutSnackbar.setTextMaxLines(4);
         mLayoutSnackbar.setAction(R.string.switch_layout, v -> reopenDocument());
         mLayoutSnackbar.show();
@@ -2211,6 +2224,8 @@ public class LOActivity extends AppCompatActivity {
                         runOnUiThread(() -> {
                             if (mPresentationWindows != null)
                                 mPresentationWindows.onSlideShowEnded();
+                            if (mLayoutOfferPending)
+                                offerLayoutSwitch();
                         });
                         break;
                 }
