@@ -77,6 +77,13 @@ class Sidebar extends SidebarBase {
 		this.deckState = { ...this.deckState, ...patch };
 	}
 
+	// The touch layout of the Android app always starts with the sidebar closed, whatever is
+	// recorded, and closes it by itself. That must not decide how the desktop layout starts.
+	protected rememberShown(show: boolean) {
+		if (window.ThisIsTheAndroidApp && !window.mode.desktopView()) return;
+		super.rememberShown(show);
+	}
+
 	closeSidebar() {
 		if (this.extensionDeck) this.extensionDeck.owner.closeDeck();
 		super.closeSidebar();
@@ -328,7 +335,7 @@ class Sidebar extends SidebarBase {
 				if (showDock && !this.sidebarShownTheFirstTime)
 					this.isUserRequest = true;
 
-				if (!keepClosed) this.map.uiManager.setDocTypePref('ShowSidebar', true);
+				if (!keepClosed) this.rememberShown(true);
 
 				// cache - check happens in task and we will update value later in this function
 				const wasUserRequest = !keepClosed && this.isUserRequest;

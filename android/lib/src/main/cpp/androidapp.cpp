@@ -537,6 +537,9 @@ Java_org_libreoffice_androidlib_LOActivity_initializeEngine(JNIEnv* env, jobject
     static const std::string userNameString = std::string(env->GetStringUTFChars(userName, nullptr));
     user_name = userNameString.c_str();
     lokInitialized = true;
+    // The engine keeps the native side of the asset manager to read its files from the APK. That
+    // goes away with the Java object, which belongs to the activity that came first, so hold on to it.
+    env->NewGlobalRef(assetManager);
     cokit_initialize(env, dataDir, cacheDir, apkFile, assetManager);
 
     ProcUtil::setThreadName("main");

@@ -1686,6 +1686,7 @@ public class LOActivity extends AppCompatActivity {
                 wanted == Layout.DESKTOP ? R.string.switch_to_desktop_layout
                                          : R.string.switch_to_touch_layout,
                 LAYOUT_SNACKBAR_MS);
+        mLayoutSnackbar.setTextMaxLines(4);
         mLayoutSnackbar.setAction(R.string.switch_layout, v -> reopenDocument());
         mLayoutSnackbar.show();
     };

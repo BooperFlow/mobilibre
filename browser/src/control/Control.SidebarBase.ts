@@ -93,6 +93,12 @@ abstract class SidebarBase extends JSDialogComponent {
 		return this.builder && this.builder.windowId === WindowId.Sidebar;
 	}
 
+	/// records for the next document of this type whether the sidebar is shown
+	protected rememberShown(show: boolean) {
+		const upperCaseType = this.type[0].toUpperCase() + this.type.slice(1);
+		this.map.uiManager.setDocTypePref('Show' + upperCaseType, show);
+	}
+
 	/// shared implementation for showing/hiding sidebar
 	protected showSidebarImpl(show: boolean) {
 		const wrapper = $(this.wrapper);
@@ -112,8 +118,7 @@ abstract class SidebarBase extends JSDialogComponent {
 			}
 		}
 
-		const upperCaseType = this.type[0].toUpperCase() + this.type.slice(1);
-		this.map.uiManager.setDocTypePref('Show' + upperCaseType, show);
+		this.rememberShown(show);
 
 		// Several components share one dock, and only the one that opened or closed it knows
 		// that the content changed hands. The word goes out from here, the single place a dock

@@ -750,6 +750,17 @@ class PresenterConsole {
 				pauseButton.focus();
 			}
 		});
+
+		// The timer, the clock and the button images fill in after that and take height from
+		// the slide, so measure whenever the room around it changes. The size of the slide
+		// itself does not change the size of these boxes.
+		this._sizeObserver = new this._proxyPresenter.ResizeObserver(() =>
+			this._onResize(),
+		);
+		for (const id of ['current-slide-container', 'slideshow-control-container'])
+			this._sizeObserver.observe(
+				this._proxyPresenter.document.getElementById(id),
+			);
 	}
 
 	// Show the tooltip
@@ -1525,6 +1536,11 @@ class PresenterConsole {
 			this._presenter.slideMirrors.delete(this._slideMirror);
 			this._slideMirror.dispose();
 			delete this._slideMirror;
+		}
+
+		if (this._sizeObserver) {
+			this._sizeObserver.disconnect();
+			delete this._sizeObserver;
 		}
 
 		delete this._proxyPresenter;
