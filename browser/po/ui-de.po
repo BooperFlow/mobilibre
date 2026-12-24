@@ -11554,3 +11554,343 @@ msgstr ""
 
 #~ msgid "https://www.collaboraoffice.org/"
 #~ msgstr "https://www.collaboraoffice.org/"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Draw"
+msgstr "Zeichnen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Table Layout"
+msgstr "Tabellenlayout"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Format"
+msgstr "Formformat"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Picture Format"
+msgstr "Bildformat"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Chart Design"
+msgstr "Diagrammentwurf"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Slide Master"
+msgstr "Folienmaster"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "From Beginning"
+msgstr "Von Beginn an"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "From Current Slide"
+msgstr "Ab aktueller Folie"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "New Slide"
+msgstr "Neue Folie"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Tables"
+msgstr "Tabellen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Pictures"
+msgstr "Bilder"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Links"
+msgstr "Links"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Action"
+msgstr "Aktion"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Text Box"
+msgstr "Textfeld"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Media"
+msgstr "Medien"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Drawing Tools"
+msgstr "Tools"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Pen"
+msgstr "Stift"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Connectors"
+msgstr "Verbinder"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Styles"
+msgstr "Formenarten"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Fill"
+msgstr "Fülleffekt"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Outline"
+msgstr "Formkontur"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Variants"
+msgstr "Varianten"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Customize"
+msgstr "Anpassen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Transition to This Slide"
+msgstr "Übergang zu dieser Folie"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Entrance"
+msgstr "Eingang"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Emphasis"
+msgstr "Betont"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Preview"
+msgstr "Vorschau"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Advanced Animation"
+msgstr "Erweiterte Animation"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Animation Pane"
+msgstr "Animationsbereich"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Timing"
+msgstr "Anzeigedauer"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Start Effect"
+msgstr "Start"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Move Earlier"
+msgstr "Früher"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Move Later"
+msgstr "Später"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Set Up"
+msgstr "Einrichten"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Presentation Views"
+msgstr "Präsentationsansichten"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Master Views"
+msgstr "Masteransichten"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Show"
+msgstr "Anzeigen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Interface"
+msgstr "Oberfläche"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Classic View"
+msgstr "Klassische Ansicht"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "On Click"
+msgstr "Beim Klicken"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "With Previous"
+msgstr "Mit Vorheriger"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "After Previous"
+msgstr "Nach Vorheriger"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Appear"
+msgstr "Erscheinen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Fade"
+msgstr "Verblassen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Fly In"
+msgstr "Einfliegen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Float In"
+msgstr "Hineinschweben"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Split"
+msgstr "Teilen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Wipe"
+msgstr "Wischen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Wheel"
+msgstr "Rad"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Random Bars"
+msgstr "Zufällige Balken"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Swivel"
+msgstr "Drehen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Bounce"
+msgstr "Springen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Pulse"
+msgstr "Impuls"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Teeter"
+msgstr "Schwanken"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Spin"
+msgstr "Rotieren"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Grow/Shrink"
+msgstr "Vergrößern/Verkleinern"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Desaturate"
+msgstr "Entsättigen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Darken"
+msgstr "Abdunkeln"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Lighten"
+msgstr "Aufhellen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Transparency"
+msgstr "Transparenz"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Object Color"
+msgstr "Objektfarbe"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Blink"
+msgstr "Blinken"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Disappear"
+msgstr "Verschwinden"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Fly Out"
+msgstr "Hinausfliegen"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Float Out"
+msgstr "Hinausschweben"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Select an object on the slide first, then choose its animation"
+msgstr "Markieren Sie zuerst ein Objekt auf der Folie und wählen Sie dann die Animation"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Exit Effects"
+msgstr "Ausgang"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Add Theme"
+msgstr "Design hinzufügen"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Midnightblue"
+msgstr "Nachtblau"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Office"
+msgstr "Office"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Classic"
+msgstr "Klassisch"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Blue"
+msgstr "Blau"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Ocean"
+msgstr "Ozean"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Green"
+msgstr "Grün"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Forest"
+msgstr "Wald"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Beach"
+msgstr "Strand"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Orange"
+msgstr "Orange"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Red"
+msgstr "Rot"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Purple"
+msgstr "Lila"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Rainbow"
+msgstr "Regenbogen"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Retro"
+msgstr "Retro"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Breeze"
+msgstr "Brise"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Chalk"
+msgstr "Kreide"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Grey"
+msgstr "Grau"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Chart Classic"
+msgstr "Diagramm klassisch"

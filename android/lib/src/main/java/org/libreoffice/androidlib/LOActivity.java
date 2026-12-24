@@ -131,6 +131,8 @@ public class LOActivity extends AppCompatActivity {
      * menu bar, toolbars and sidebar of LibreOffice on a computer). See wantedLayout().
      */
     private static final String INTERFACE_MODE_KEY = "INTERFACE_MODE";
+    /** Presentations have their tabs laid out as in PowerPoint, unless the phone layout is used. */
+    private static final String POWERPOINT_LOOK_KEY = "POWERPOINT_LOOK";
     /** How long the keyboard and the orientation have to stay before a switch is offered. */
     private static final int LAYOUT_SWITCH_DELAY_MS = 1000;
     private static final int LAYOUT_SNACKBAR_MS = 10000;
@@ -1596,7 +1598,9 @@ public class LOActivity extends AppCompatActivity {
         String apkFile = getApplication().getPackageResourcePath();
         AssetManager assetManager = getResources().getAssets();
         mAppliedLayout = wantedLayout();
-        String uiMode = mAppliedLayout == Layout.FULL ? "notebookbar" : "classic";
+        final boolean powerPointLook = mAppliedLayout != Layout.PHONE && isPresentation()
+                && getPrefs().getBoolean(POWERPOINT_LOOK_KEY, true);
+        String uiMode = mAppliedLayout == Layout.FULL || powerPointLook ? "notebookbar" : "classic";
         String userName = getPrefs().getString(USER_NAME_KEY, "Guest User");
         initializeEngine(dataDir, cacheDir, apkFile, assetManager, uiMode, userName);
 
@@ -1634,10 +1638,12 @@ public class LOActivity extends AppCompatActivity {
                     finalUrlToLoad += "&userinterfacemode=notebookbar&formfactor=tablet";
                     break;
                 case DESKTOP:
-                    finalUrlToLoad += "&userinterfacemode=classic&formfactor=desktop";
+                    finalUrlToLoad += "&userinterfacemode=" + uiMode + "&formfactor=desktop";
                     break;
             }
         }
+        if (powerPointLook)
+            finalUrlToLoad += "&presentationlook=powerpoint";
 
         mDarkModeApplied = isDarkMode();
         if (mDarkModeApplied) {
@@ -2409,6 +2415,18 @@ public class LOActivity extends AppCompatActivity {
         if (data == null) return null;
 
         return cR.getType(data);
+    }
+
+    /** Tells if the document is a presentation, by its type or else by its name. */
+    private boolean isPresentation() {
+        final String mimeType = getMimeType();
+        if (mimeType != null && (mimeType.contains("presentation") || mimeType.contains("powerpoint")))
+            return true;
+        String name = getFileName(true);
+        if (name == null && getIntent().getData() != null)
+            name = getIntent().getData().getLastPathSegment();
+        return name != null && name.toLowerCase(Locale.ROOT)
+                .matches(".*\\.(odp|otp|fodp|sxi|sti|pptx?|pptm|potx?|potm|ppsx?|ppsm|key)");
     }
 
     private String getFileName(boolean withExtension) {

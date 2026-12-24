@@ -239,6 +239,12 @@ interface MapInterface extends Evented {
 	slideLinkToolbar: SlideLinkToolbar;
 	paneExpander: PaneExpander;
 	paneSplitter: PaneSplitter;
+	selectPart(
+		part: number,
+		how: number,
+		external: boolean,
+		fireEvent?: boolean,
+	): void;
 	setPart(
 		part: number | string,
 		external?: boolean,
@@ -307,6 +313,8 @@ interface MapInterface extends Evented {
 	deletePage(nPos?: number): void;
 	duplicatePage(pos?: number): void;
 	slideShowPresenter?: SlideShowPresenter;
+	objectAnimations: ObjectAnimations;
+	presentationThemes: PresentationThemes;
 	hideSlide(): void;
 	showSlide(): void;
 	sidebarFromNotebookbar: SidebarFromNotebookbarPanel;

@@ -2625,5 +2625,41 @@ menuDefinitions.set('PictureEffectsMenu', [
 	},
 ] as Array<MenuDefinition>);
 
+menuDefinitions.set('PresentationArrangeMenu', [
+	...[
+		'BringToFront',
+		'ObjectForwardOne',
+		'ObjectBackOne',
+		'SendToBack',
+		'',
+		'FormatGroup',
+		'FormatUngroup',
+		'',
+		'ObjectAlignLeft',
+		'AlignCenter',
+		'ObjectAlignRight',
+		'AlignUp',
+		'AlignMiddle',
+		'AlignDown',
+		'',
+		'DistributeHorzDistance',
+		'DistributeVertDistance',
+	].map((name) =>
+		name ?
+			{
+				text: _UNO('.uno:' + name),
+				uno: '.uno:' + name,
+				img: name.toLowerCase(),
+			}
+		:	{ type: 'separator' },
+	),
+] as Array<MenuDefinition>);
+
+menuDefinitions.set('AnimationStartMenu', [
+	{ text: _('On Click'), action: 'animationstart-click' },
+	{ text: _('With Previous'), action: 'animationstart-with' },
+	{ text: _('After Previous'), action: 'animationstart-after' },
+] as Array<MenuDefinition>);
+
 JSDialog.MenuDefinitions = menuDefinitions;
 JSDialog.pageMarginOptions = pageMarginOptions;

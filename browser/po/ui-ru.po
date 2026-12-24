@@ -6379,7 +6379,7 @@ msgstr "Форма"
 #: src/control/Notebookbar.WriterTableDesignTab.ts:27
 #: src/control/Control.NotebookbarImpress.js:124
 msgid "Design"
-msgstr "Дизайн"
+msgstr "Конструктор"
 
 #: src/control/Notebookbar.ImpressFormTab.ts:229
 #: src/control/Control.Zotero.js:313 src/control/Control.Zotero.js:436
@@ -7063,7 +7063,7 @@ msgstr "Кривые"
 #: src/control/Control.NotebookbarImpress.js:132
 #: src/slideshow/SlideShowPresenter.ts:1393
 msgid "Slide Show"
-msgstr "Показ слайдов"
+msgstr "Слайд-шоу"
 
 #: src/control/Control.NotebookbarImpress.js:182
 msgid "Master"
@@ -11434,3 +11434,343 @@ msgstr ""
 
 #~ msgid "https://www.collaboraoffice.org/"
 #~ msgstr "https://www.collaboraoffice.org/"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Draw"
+msgstr "Рисование"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Table Layout"
+msgstr "Макет таблицы"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Format"
+msgstr "Формат фигуры"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Picture Format"
+msgstr "Формат рисунка"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Chart Design"
+msgstr "Конструктор диаграмм"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Slide Master"
+msgstr "Образец слайдов"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "From Beginning"
+msgstr "С начала"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "From Current Slide"
+msgstr "С текущего слайда"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "New Slide"
+msgstr "Создать слайд"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Tables"
+msgstr "Таблицы"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Pictures"
+msgstr "Рисунки"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Links"
+msgstr "Ссылки"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Action"
+msgstr "Действие"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Text Box"
+msgstr "Надпись"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Media"
+msgstr "Мультимедиа"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Drawing Tools"
+msgstr "Инструменты"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Pen"
+msgstr "Перо"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Connectors"
+msgstr "Соединители"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Styles"
+msgstr "Стили фигур"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Fill"
+msgstr "Заливка фигуры"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Shape Outline"
+msgstr "Контур фигуры"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Variants"
+msgstr "Варианты"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Customize"
+msgstr "Настроить"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Transition to This Slide"
+msgstr "Переход к этому слайду"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Entrance"
+msgstr "Вход"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Emphasis"
+msgstr "Выделение"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Preview"
+msgstr "Просмотр"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Advanced Animation"
+msgstr "Расширенная анимация"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Animation Pane"
+msgstr "Область анимации"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Timing"
+msgstr "Время показа слайдов"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Start Effect"
+msgstr "Начало"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Move Earlier"
+msgstr "Раньше"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Move Later"
+msgstr "Позже"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Set Up"
+msgstr "Настройка"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Presentation Views"
+msgstr "Режимы просмотра"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Master Views"
+msgstr "Образцы"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Show"
+msgstr "Показ"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Interface"
+msgstr "Интерфейс"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Classic View"
+msgstr "Классический вид"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "On Click"
+msgstr "По щелчку"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "With Previous"
+msgstr "С предыдущим"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "After Previous"
+msgstr "После предыдущего"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Appear"
+msgstr "Возникновение"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Fade"
+msgstr "Выцветание"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Fly In"
+msgstr "Вылет"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Float In"
+msgstr "Всплывание"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Split"
+msgstr "Панорама"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Wipe"
+msgstr "Появление"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Wheel"
+msgstr "Колесо"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Random Bars"
+msgstr "Случайные полосы"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Swivel"
+msgstr "Вращение"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Bounce"
+msgstr "Выскакивание"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Pulse"
+msgstr "Пульсация"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Teeter"
+msgstr "Качание"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Spin"
+msgstr "Вращение"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Grow/Shrink"
+msgstr "Изменение размера"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Desaturate"
+msgstr "Обесцвечивание"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Darken"
+msgstr "Затемнение"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Lighten"
+msgstr "Осветление"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Transparency"
+msgstr "Прозрачность"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Object Color"
+msgstr "Цвет объекта"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Blink"
+msgstr "Мигание"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Disappear"
+msgstr "Исчезновение"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Fly Out"
+msgstr "Вылет за край"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Float Out"
+msgstr "Уплывание"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Select an object on the slide first, then choose its animation"
+msgstr "Сначала выделите объект на слайде, затем выберите для него анимацию"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Exit Effects"
+msgstr "Выход"
+
+#: src/control/Control.NotebookbarPresentation.js
+msgid "Add Theme"
+msgstr "Добавить тему"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Midnightblue"
+msgstr "Полуночно-синий"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Office"
+msgstr "Office"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Classic"
+msgstr "Классика"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Blue"
+msgstr "Синий"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Ocean"
+msgstr "Океан"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Green"
+msgstr "Зелёный"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Forest"
+msgstr "Лес"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Beach"
+msgstr "Пляж"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Orange"
+msgstr "Оранжевый"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Red"
+msgstr "Красный"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Purple"
+msgstr "Фиолетовый"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Rainbow"
+msgstr "Радуга"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Retro"
+msgstr "Ретро"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Breeze"
+msgstr "Бриз"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Chalk"
+msgstr "Мел"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Grey"
+msgstr "Серый"
+
+#: src/control/Impress.PresentationThemes.ts
+msgid "Chart Classic"
+msgstr "Классика диаграмм"

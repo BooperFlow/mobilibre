@@ -213,6 +213,31 @@ class Sidebar extends SidebarBase {
 			openedFromProperty ? '.uno:SidebarDeck.PropertyDeck' : deckCommand;
 	}
 
+	/// Tells if the deck is the one on the screen.
+	showsDeck(deckId: string): boolean {
+		return this.getShownDeck() === deckId;
+	}
+
+	/// The deck on the screen, or null when the sidebar is closed.
+	getShownDeck(): string | null {
+		return this.isVisible() ? this.deckState.activeDeckId : null;
+	}
+
+	/// What the engine last sent for a widget of the shown deck.
+	getWidgetModel(id: string): any {
+		return this.model.getById(id);
+	}
+
+	/// Uses a widget of the shown deck, as the user would.
+	sendWidgetEvent(id: string, event: string, data: string, type: string) {
+		app.socket.sendMessage(
+			'dialogevent ' +
+				(this.builder ? this.builder.windowId : WindowId.Sidebar) +
+				' ' +
+				JSON.stringify({ id, cmd: event, data, type }),
+		);
+	}
+
 	setupTargetDeck(unoCommand: string | null) {
 		this.setDeckState({ targetDeckCommand: unoCommand });
 	}

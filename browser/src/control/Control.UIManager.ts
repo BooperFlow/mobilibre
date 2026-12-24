@@ -1060,6 +1060,8 @@ class UIManager extends window.L.Control {
 			this.initializeRuler();
 			this.map.slideShowPresenter = new SlideShow.SlideShowPresenter(this.map, window.enableAccessibility);
 			this.map.presenterConsole = new SlideShow.PresenterConsole(this.map, this.map.slideShowPresenter);
+			this.map.objectAnimations = new JSDialog.ObjectAnimations();
+			this.map.presentationThemes = new JSDialog.PresentationThemes();
 		}
 
 		if (docType === 'text') {
@@ -1705,6 +1707,13 @@ class UIManager extends window.L.Control {
 	}
 
 	/**
+	 * Tells if a presentation has its tabs laid out as in PowerPoint. The Android app asks for it.
+	 */
+	private hasPowerPointLook(): boolean {
+		return window.coolParams.get('presentationlook') === 'powerpoint';
+	}
+
+	/**
 	 * Makes the notebookbar of a document type, which is not shown yet.
 	 * @param docType - Document type (e.g. 'spreadsheet', 'presentation', etc.)
 	 */
@@ -1713,7 +1722,9 @@ class UIManager extends window.L.Control {
 		if (docType === 'spreadsheet') {
 			notebookbar = window.L.control.notebookbarCalc();
 		} else if (docType === 'presentation') {
-			notebookbar = window.L.control.notebookbarImpress();
+			notebookbar = this.hasPowerPointLook()
+				? window.L.control.notebookbarPresentation()
+				: window.L.control.notebookbarImpress();
 		} else if (docType === 'drawing') {
 			notebookbar = window.L.control.notebookbarDraw();
 		} else {

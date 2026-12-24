@@ -403,6 +403,9 @@ class LOUtil {
 	public static isCommonForAllMode(name: string): boolean {
 		const strippedName = LOUtil.stripName(name);
 
+		// The stars of the Animations tab have the colours of their kind on any background.
+		if (strippedName.startsWith('animation-')) return true;
+
 		// Check if the stripped name is in the commonItems array.
 		return LOUtil.commonItems.includes(strippedName);
 	}

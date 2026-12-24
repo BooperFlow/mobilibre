@@ -197,13 +197,57 @@ tasks.register('copyAssets', Copy) {
     into('share') {
         from "${coInstdir}/share"
         // Filter data is needed by e.g. the drawingML preset shape import.
-        includes = ['registry/**', 'filter/**', 'gallery/**', 'palette/**', 'theme_definitions/collabora/**']
+        includes = ['registry/**', 'filter/**', 'gallery/**', 'palette/**', 'theme_definitions/collabora/**',
+                    // The colour sets that a presentation is offered as variants of its theme.
+                    'themes/**']
         // The dictionaries are unpacked under $APP_DATA_DIR, and $BRAND_BASE_DIR is the read-only
         // /assets inside the APK. The locations in the configuration are changed to match.
         filesMatching('registry/dictionaries.xcd') {
             filter { String line ->
                 line.replace('vnd.sun.star.expand:$BRAND_BASE_DIR/share/dictionaries/',
                         'vnd.sun.star.expand:file://$APP_DATA_DIR/share/dictionaries/')
+            }
+        }
+    }
+}
+
+// The engine is built without templates, so the ones for presentations, which the editor offers as
+// themes, are packed here from their sources.
+tasks.register('packPresentationTemplates') {
+    description "packs the presentation templates into the apk"
+    def sources = file("${coSrcRoot}/extras/source/templates/presnt")
+    def packed = file('src/main/assets/share/template/common/presnt')
+    // The pictures of the themes for the editor, which cannot look into the templates.
+    def pictures = file('src/main/assets/presentation-themes')
+    inputs.dir sources
+    outputs.dirs packed, pictures
+
+    doLast {
+        packed.mkdirs()
+        pictures.mkdirs()
+        sources.listFiles().findAll { it.isDirectory() }.each { template ->
+            new File(pictures, "${template.name}.png").bytes =
+                    new File(template, 'Thumbnails/thumbnail.png').bytes
+            def zip = new java.util.zip.ZipOutputStream(
+                    new File(packed, "${template.name}.otp").newOutputStream())
+            zip.withCloseable {
+                // A document begins with its type, which is not compressed.
+                def type = new File(template, 'mimetype')
+                def names = [type] + fileTree(template).files.findAll { it != type }.sort()
+                names.each { part ->
+                    def entry = new java.util.zip.ZipEntry(template.toPath().relativize(part.toPath()).toString())
+                    entry.time = 0
+                    if (part == type) {
+                        def checksum = new java.util.zip.CRC32()
+                        checksum.update(part.bytes)
+                        entry.method = java.util.zip.ZipEntry.STORED
+                        entry.size = part.length()
+                        entry.crc = checksum.value
+                    }
+                    zip.putNextEntry(entry)
+                    zip.write(part.bytes)
+                    zip.closeEntry()
+                }
             }
         }
     }
@@ -301,7 +345,8 @@ clean.doFirst {
 
 // creating the UI stuff is cheap, don't bother only applying it for the flavor..
 preBuild.dependsOn 'createRCfiles',
-        'createFullConfig'
+        'createFullConfig',
+        'packPresentationTemplates'
 
 tasks.register('generateCoolDebugAssets') {
     doLast {

@@ -128,7 +128,7 @@ html[data-bg-theme='dark'] {
 	--doc-type: 106, 186, 106;
 }
 [data-theme='dark'] [data-doctype='presentation'] {
-	--doc-type: 217, 119, 63;
+	--doc-type: 237, 108, 71;
 }
 [data-theme='dark'] [data-doctype='drawing'] {
 	--doc-type: 216, 178, 58;

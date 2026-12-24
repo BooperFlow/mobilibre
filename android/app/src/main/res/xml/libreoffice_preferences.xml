@@ -66,6 +66,12 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
+            android:title="@string/pref_powerpoint_look"
+            android:key="POWERPOINT_LOOK"
+            android:summary="@string/pref_powerpoint_look_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
             android:title="@string/pref_external_display"
             android:key="SLIDESHOW_ON_EXTERNAL_DISPLAY"
             android:summary="@string/pref_external_display_summary"

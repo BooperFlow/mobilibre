@@ -1058,6 +1058,7 @@ COOL_JS_LST =\
 	src/control/Control.NotebookbarCalc.js \
 	src/control/Control.NotebookbarImpress.js \
 	src/control/Control.NotebookbarDraw.js \
+	src/control/Control.NotebookbarPresentation.js \
 	src/control/Control.NotebookbarBuilder.js \
 	$(icons_js) \
 	src/control/backstage/Types.ts \
@@ -1089,6 +1090,9 @@ COOL_JS_LST =\
 	src/control/Control.SidebarBase.ts \
 	src/control/Control.Sidebar.ts \
 	src/control/Notebookbar.CalcTableTab.ts \
+	src/control/Impress.PaneOperator.ts \
+	src/control/Impress.ObjectAnimations.ts \
+	src/control/Impress.PresentationThemes.ts \
 	src/control/Notebookbar.ImpressAnimationTab.ts \
 	src/control/Notebookbar.ImpressFormTab.ts \
 	src/control/Notebookbar.ImpressTableDesignTab.ts \
@@ -2130,6 +2134,8 @@ pot:
 		src/control/Control.QuickFindPanel.ts \
 		src/control/Notebookbar.AIAssistantTab.ts \
 		src/control/Notebookbar.CalcTableTab.ts \
+		src/control/Impress.ObjectAnimations.ts \
+		src/control/Impress.PresentationThemes.ts \
 		src/control/Notebookbar.ImpressAnimationTab.ts \
 		src/control/Notebookbar.ImpressFormTab.ts \
 		src/control/Notebookbar.ImpressTableDesignTab.ts \
@@ -2145,6 +2151,7 @@ pot:
 		src/control/Control.NotebookbarCalc.js \
 		src/control/Control.NotebookbarDraw.js \
 		src/control/Control.NotebookbarImpress.js \
+		src/control/Control.NotebookbarPresentation.js \
 		src/control/Control.NotebookbarWriter.js \
 		src/control/Control.ContextToolbar.ts \
 		src/control/Control.HyperlinkWizard.ts \

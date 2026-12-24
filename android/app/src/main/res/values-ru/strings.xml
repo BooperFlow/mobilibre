@@ -115,6 +115,8 @@
     <string name="interface_mode_auto">Автоматически (по экрану, клавиатуре и внешнему экрану)</string>
     <string name="interface_mode_phone">Телефон: компактная панель</string>
     <string name="interface_mode_full">Полный: все вкладки и команды</string>
+    <string name="pref_powerpoint_look">Презентации как в PowerPoint</string>
+    <string name="pref_powerpoint_look_summary">Вкладки, группы и названия команд как в Microsoft PowerPoint. Компактная панель телефона не меняется</string>
     <string name="pref_external_display">Показ слайдов на внешнем экране</string>
     <string name="pref_external_display_summary">Слайды идут на подключённый экран, а заметки, таймер и следующий слайд остаются на этом устройстве</string>
     <string name="interface_mode_desktop">Как в LibreOffice: меню, панели и боковая панель</string>

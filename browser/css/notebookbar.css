@@ -650,6 +650,9 @@ label.notebookbar.ui-checkbox-label {
 .jsdialog #tablestyles_design-iconview-list:not(.sidebar),
 .jsdialog #table-design-styles-iconview-list:not(.sidebar),
 .jsdialog #transitions_icons-iconview-list:not(.sidebar),
+.jsdialog #object_animations-iconview-list:not(.sidebar),
+.jsdialog #presentation_themes-iconview-list:not(.sidebar),
+.jsdialog #presentation_variants-iconview-list:not(.sidebar),
 .jsdialog #iconview_theme_colors-iconview-list:not(.sidebar) {
 	height: auto !important;
 	min-height: 64px !important;
@@ -705,6 +708,9 @@ label.notebookbar.ui-checkbox-label {
 .notebookbar#tablestyles_design,
 .notebookbar#table-design-styles,
 .notebookbar#transitions_icons,
+.notebookbar#object_animations,
+.notebookbar#presentation_themes,
+.notebookbar#presentation_variants,
 .notebookbar#iconview_theme_colors,
 .notebookbar#custom_animation_list,
 .notebookbar#effect_list,
@@ -758,7 +764,10 @@ label.notebookbar.ui-checkbox-label {
 	margin-top: 37px !important;
 }
 
-#transitions_icons-iconview-list-dropdown {
+#transitions_icons-iconview-list-dropdown,
+#object_animations-iconview-list-dropdown,
+#presentation_themes-iconview-list-dropdown,
+#presentation_variants-iconview-list-dropdown {
 	margin-top: 42px !important;
 }
 
@@ -931,14 +940,14 @@ label.notebookbar.ui-checkbox-label {
 /* View Tab */
 
 #View-container #showstatusbar {
-	width: 109px;
+	min-width: 109px;
 }
 
 [data-doctype='spreadsheet'] #View-container #showstatusbar {
 	display: grid;
 	grid-template-columns: var(--btn-img-size) auto;
 	align-items: center;
-	width: auto;
+	min-width: 0;
 	padding-inline-start: calc(1px + var(--btn-padding));
 }
 
@@ -1023,6 +1032,56 @@ label.notebookbar.ui-checkbox-label {
 	margin-left: 5px;
 }
 
+/* The themes and the variants of a presentation that has its tabs laid out as in PowerPoint */
+.notebookbar#presentation_themes.ui-iconview,
+.notebookbar#presentation_variants.ui-iconview {
+	max-height: 75px;
+	grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+	grid-auto-rows: 64px;
+	scroll-snap-type: y mandatory;
+	scroll-behavior: smooth;
+}
+
+.notebookbar#presentation_themes.ui-iconview {
+	width: 30vw;
+}
+
+.notebookbar#presentation_variants.ui-iconview {
+	width: 19vw;
+	grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+
+.notebookbar#presentation_themes > *,
+.notebookbar#presentation_variants > * {
+	scroll-snap-align: start;
+}
+
+.jsdialog #presentation_themes,
+.jsdialog #presentation_variants {
+	display: grid;
+	width: min(540px, 80vw);
+	grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+	gap: 4px;
+}
+
+#presentation_themes .ui-iconview-entry,
+#presentation_variants .ui-iconview-entry {
+	box-sizing: border-box;
+	padding: 3px;
+}
+
+#presentation_themes .ui-iconview-entry img,
+#presentation_variants .ui-iconview-entry img {
+	width: 96px;
+	height: 54px;
+	object-fit: cover;
+	border-radius: var(--border-radius);
+}
+
+.notebookbar#presentation_variants .ui-iconview-entry img {
+	width: 72px;
+}
+
 /* Transition Tab */
 
 #transitions_icons:not(.sidebar),
@@ -1075,7 +1134,48 @@ label.notebookbar.ui-checkbox-label {
 }
 
 /* Animation Tab */
-#Animation.notebookbar .ui-grid,
+
+/* Seven stars to a row or more in the strip, and the kinds of effects under their titles in the
+   dropdown. */
+.notebookbar#object_animations.ui-iconview {
+	width: 46vw;
+	max-height: 75px;
+	margin-inline-start: 10px;
+	grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+	grid-auto-rows: 60px;
+	scroll-snap-type: y mandatory;
+	scroll-behavior: smooth;
+}
+
+.notebookbar#object_animations > * {
+	scroll-snap-align: start;
+}
+
+.jsdialog #object_animations {
+	display: grid;
+	width: min(740px, 80vw);
+	grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+	gap: 2px;
+}
+
+#object_animations .ui-iconview-entry {
+	box-sizing: border-box;
+	padding: 4px 2px;
+}
+
+#object_animations .ui-iconview-entry img {
+	width: 32px;
+	height: 32px;
+}
+
+[data-theme='dark'] .notebookbar#object_animations,
+[data-theme='dark'] .notebookbar#presentation_themes,
+[data-theme='dark'] .notebookbar#presentation_variants {
+	background-color: var(--color-background-lighter);
+	filter: none;
+}
+
+#Animation.notebookbar .ui-grid:not(.jsdialog),
 #Animation.notebookbar #effect_list,
 #Animation.notebookbar #custom_animation_list {
 	min-height: initial;
@@ -1125,13 +1225,15 @@ label.notebookbar.ui-checkbox-label {
    notebookbar has no room for them and fills every row, the dropdown shows each title on a
    row of its own. */
 #tablestyles_design.notebookbar .ui-iconview-separator,
-#table-design-styles.notebookbar .ui-iconview-separator {
+#table-design-styles.notebookbar .ui-iconview-separator,
+#object_animations.notebookbar .ui-iconview-separator {
 	display: none;
 }
 
 #masterpagenb-entries .static-label.ui-text,
 #tablestyles_design .ui-iconview-separator.label,
-#table-design-styles .ui-iconview-separator.label {
+#table-design-styles .ui-iconview-separator.label,
+#object_animations .ui-iconview-separator.label {
 	grid-column: 1 / -1;
 	padding-inline-start: 8px;
 	font-size: var(--default-font-size);

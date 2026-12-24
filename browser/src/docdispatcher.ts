@@ -1092,6 +1092,22 @@ class Dispatcher {
 			);
 		};
 
+		this.actionsMap['animationpreview'] = () => {
+			// The engine does not play effects in the editor.
+			app.dispatcher.dispatch('presentation-currentslide');
+		};
+		this.actionsMap['animationearlier'] = () => {
+			app.map.objectAnimations.move(true);
+		};
+		this.actionsMap['animationlater'] = () => {
+			app.map.objectAnimations.move(false);
+		};
+		['click', 'with', 'after'].forEach((start, index) => {
+			this.actionsMap['animationstart-' + start] = () => {
+				app.map.objectAnimations.setStart(index);
+			};
+		});
+
 		this.actionsMap['followmepresentation'] = this.actionsMap[
 			'presentation-follow-me'
 		] = () => {

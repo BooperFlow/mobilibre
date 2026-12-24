@@ -49,6 +49,9 @@ interface DocLayerInterface {
 	/// Drops the tiles that are held and asks for the ones the view needs now.
 	_requestNewTiles(): void;
 
+	/// Asks for all slide previews again.
+	_invalidateAllPreviews(): void;
+
 	/// Notifies the engine of the options of this view, which a new view starts without.
 	reportViewOptions(): void;
 
