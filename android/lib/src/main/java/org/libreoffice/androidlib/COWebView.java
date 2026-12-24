@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 
 public class COWebView extends WebView {
     private Context mContext;
+    private boolean mRunsWhenHidden = false;
 
     public COWebView(Context context) {
         super(context);
@@ -43,6 +44,22 @@ public class COWebView extends WebView {
     @Override
     public COWebViewClient getWebViewClient() {
         return (COWebViewClient) super.getWebViewClient();
+    }
+
+    /**
+     * The page in a window that is not visible gets no animation frames, and its timers are slow.
+     * Set this while the page has to go on working there.
+     */
+    void setRunsWhenHidden(boolean runs) {
+        if (mRunsWhenHidden == runs)
+            return;
+        mRunsWhenHidden = runs;
+        super.onWindowVisibilityChanged(runs ? VISIBLE : getWindowVisibility());
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(mRunsWhenHidden ? VISIBLE : visibility);
     }
 
     /*

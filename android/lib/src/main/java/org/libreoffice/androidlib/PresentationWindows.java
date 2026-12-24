@@ -64,7 +64,7 @@ class PresentationWindows {
     private static final long CONSOLE_TIMEOUT_MS = 2000;
 
     private final LOActivity mActivity;
-    private final WebView mOpener;
+    private final COWebView mOpener;
     private final SharedPreferences mPrefs;
     private final Handler mHandler;
     private final DisplayManager mDisplayManager;
@@ -105,7 +105,7 @@ class PresentationWindows {
         }
     };
 
-    PresentationWindows(LOActivity activity, WebView opener, SharedPreferences prefs, Handler handler) {
+    PresentationWindows(LOActivity activity, COWebView opener, SharedPreferences prefs, Handler handler) {
         mActivity = activity;
         mOpener = opener;
         mPrefs = prefs;
@@ -300,6 +300,8 @@ class PresentationWindows {
         mShowView = view;
         mShowDisplayId = mDisplay.getDisplayId();
         mShowWaits = true;
+        // The system stops what the show covers, but the document draws the slides.
+        mOpener.setRunsWhenHidden(true);
         mHandler.postDelayed(mPlaceShow, CONSOLE_TIMEOUT_MS);
         return view;
     }
@@ -426,6 +428,7 @@ class PresentationWindows {
         mShowDisplayId = Display.INVALID_DISPLAY;
         mShowWaits = false;
         mHandler.removeCallbacks(mPlaceShow);
+        mOpener.setRunsWhenHidden(false);
         if (show != null)
             show.dismiss();
         if (activity != null)
