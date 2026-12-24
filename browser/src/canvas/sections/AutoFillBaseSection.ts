@@ -23,6 +23,7 @@ class AutoFillBaseSection extends CanvasSectionObject {
 	constructor(name: string) {
 		super(name);
 		this.documentObject = true;
+		this.placedByCentre = true;
 		this.map = window.L.Map.THIS;
 		this.sectionProperties.docLayer = this.map._docLayer;
 		this.sectionProperties.selectedAreaPoint = null;

@@ -23,8 +23,11 @@
  * viewedRectangle, tile requests) are delegated to the active layout so this
  * class stays layout-agnostic.
  *
- * Programmatic zooms (menu / keyboard / status bar) animate through the
- * container's loop; pinch and Ctrl+wheel commit directly (pointer-anchored).
+ * Every zoom is shown frame by frame. Menu, keyboard, status bar and Ctrl+wheel
+ * zooms run through the container's animation loop. A pinch draws a frame for each
+ * move of the fingers, and when they lift the animation loop takes the scale on
+ * screen to the nearest zoom level. Tiles exist at whole levels only, so the zoom
+ * itself is committed once, at the end.
  */
 
 class ZoomControl extends CanvasSectionObject {
@@ -33,15 +36,26 @@ class ZoomControl extends CanvasSectionObject {
 	zIndex: number = app.CSections.ZoomControl.zIndex;
 	windowSection: boolean = true; // Covers the whole canvas, like ScrollSection.
 
-	// Animated-zoom state, valid between beginZoom and onAnimationEnded.
-	private zoomDurationMs: number = 250;
-	private zoomTarget: number | null = null;
+	private static readonly zoomDurationMs: number = 250;
+	// The way from the scale the fingers left to a zoom level is short.
+	private static readonly settleDurationMs: number = 160;
+
+	// True from the first zoom frame until the zoom is committed.
+	private framesRunning: boolean = false;
+	// The document point (twips) the frames pivot on, and the canvas point it stays under. With
+	// no canvas point the document point goes to the middle of the view.
 	private zoomAnchor: cool.SimplePoint | null = null;
+	private zoomAnchorOnCanvas: cool.SimplePoint | undefined = undefined;
+	private zoomFrameScale: number = 1; // Frame scale (relative to start) last drawn.
+
+	// Animation state. The target is null while no animation runs.
+	private zoomTarget: number | null = null;
 	private zoomEndScale: number = 1; // Frame scale at the end (relative to start).
 	// Frame scale (relative to start) at which the current leg of the animation starts. It is 1,
-	// or the scale on screen when a later request moved the animation to a new target.
+	// or the scale on screen when the fingers lifted or a later request moved the animation to a
+	// new target.
 	private zoomStartScale: number = 1;
-	private zoomFrameScale: number = 1; // Frame scale (relative to start) last drawn.
+	private animationDurationMs: number = ZoomControl.zoomDurationMs;
 
 	constructor() {
 		super(app.CSections.ZoomControl.name);
@@ -67,8 +81,9 @@ class ZoomControl extends CanvasSectionObject {
 	}
 
 	// Public entry point that replaces map.setZoom/zoomIn/zoomOut for the
-	// document. Zooms to `targetZoom`, centring on `anchorTwips` (a
-	// document-space point in twips; defaults to the current view anchor).
+	// document. Zooms to `targetZoom` about `anchorTwips` (a document-space point
+	// in twips; defaults to the current view anchor), which stays under
+	// `anchorOnCanvas` when that is given.
 	public zoomTo(
 		targetZoom: number,
 		anchorTwips?: cool.SimplePoint,
@@ -78,6 +93,9 @@ class ZoomControl extends CanvasSectionObject {
 		const layout = this.layout;
 		if (!layout) return;
 
+		// The fingers of a pinch have the zoom until they lift.
+		if (this.pinching) return;
+
 		// A request past the zoom range switches to or from the Overview slide
 		// instead of zooming. It needs the unclamped request, so ask before
 		// limiting.
@@ -86,92 +104,119 @@ class ZoomControl extends CanvasSectionObject {
 		const target = app.map._limitZoom(targetZoom);
 		if (target === this.getTargetZoom()) return;
 
-		// Other views' cell cursor name popups are placed for the current scale.
-		if (app.map._docLayer._docType === 'spreadsheet')
-			OtherViewCellCursorSection.closePopups();
+		this.closePopups();
 
-		// Animate only the centre-anchored (programmatic: menu / keyboard /
-		// status bar) case. There the zoom pivots on the view centre and the
-		// commit re-centres on the same point, so there is no jump between the
-		// last frame and the commit. Pointer-anchored zooms (pinch, wheel)
-		// commit directly.
-		if (animate && !anchorTwips && !window.L.Browser.cypressTest) {
-			this.animateZoom(target);
+		// When no explicit anchor is given, pivot on the current view centre,
+		// captured here while the viewed rectangle still holds the old scale.
+		if (animate && !window.L.Browser.cypressTest) {
+			// A request during this section's own animation moves the animation to the new target.
+			// The animation goes on from the scale on screen about the same point, and its end
+			// commits the last target only.
+			if (!this.framesRunning) {
+				// Another section's animation holds the loop, so there is none for this zoom.
+				if (app.sectionContainer.getAnimatingSectionName()) {
+					this.commitDirectly(target, anchorTwips, anchorOnCanvas);
+					return;
+				}
+				// The view's own anchor, such as the cell cursor of a sheet, stays where it is on
+				// screen, so the first frame shows the document as it was.
+				const anchor = anchorTwips || layout.zoomAnchorPoint();
+				this.beginFrames(
+					anchor,
+					anchorTwips ? anchorOnCanvas : layout.canvasPointOfAnchor(anchor),
+				);
+			}
+			this.animateTo(target, ZoomControl.zoomDurationMs);
 			return;
 		}
 
-		// When no explicit anchor is given (programmatic zoom that skipped the
-		// animation above, e.g. under cypress), pivot on the current view centre,
-		// captured here while the viewed rectangle still holds the old scale.
-		layout.applyZoom(
+		if (this.framesRunning) this.finishFrames(target);
+		else this.commitDirectly(target, anchorTwips, anchorOnCanvas);
+	}
+
+	private commitDirectly(
+		target: number,
+		anchorTwips?: cool.SimplePoint,
+		anchorOnCanvas?: cool.SimplePoint,
+	): void {
+		this.layout.applyZoom(
 			target,
-			anchorTwips || layout.zoomAnchorPoint(),
+			anchorTwips || this.layout.zoomAnchorPoint(),
 			anchorTwips ? anchorOnCanvas : undefined,
 		);
 	}
 
-	// Animate a centre-pivoted zoom through the section container's own
-	// animation loop (startAnimating -> onAnimate -> onDraw ->
-	// onAnimationEnded), not the tile painter's requestAnimationFrame. The
-	// layout switches the tiles section into zoom-frame drawing; each frame we
-	// hand it the interpolated scale, and at the end it commits map-free. The
-	// pivot is the current view centre from the viewed rectangle (not the map
-	// centre, which can be stale after a scroll).
-	private animateZoom(target: number): void {
-		const layout = this.layout;
+	// Other views' cell cursor name popups are placed for the current scale.
+	private closePopups(): void {
+		if (app.map._docLayer._docType === 'spreadsheet')
+			OtherViewCellCursorSection.closePopups();
+	}
 
-		// A request during this section's own animation moves the animation to the new target. The
-		// animation goes on from the scale on screen, and its end commits the last target only.
-		if (
-			this.zoomTarget !== null &&
-			app.sectionContainer.getAnimatingSectionName() === this.name
-		) {
-			this.zoomTarget = target;
-			this.zoomStartScale = this.zoomFrameScale;
-			this.zoomEndScale = app.activeDocument.getZoomScale(
-				target,
-				app.map.getZoom(),
-			);
-			this.resetAnimation();
-			return;
-		}
-
-		const anchor = layout.zoomAnchorPoint();
-
-		// Fall back to a direct commit if we cannot animate (another section
-		// is already animating, or we are in a cypress test).
-		if (
-			window.L.Browser.cypressTest ||
-			app.sectionContainer.getAnimatingSectionName()
-		) {
-			layout.applyZoom(target, anchor);
-			return;
-		}
-
-		this.zoomTarget = target;
+	// Switch the document to zoom frames about the anchor. The layout sets the tiles section up
+	// for them, and each frame is a scale handed to it with showFrame.
+	private beginFrames(
+		anchor: cool.SimplePoint,
+		anchorOnCanvas?: cool.SimplePoint,
+	): void {
+		this.framesRunning = true;
 		this.zoomAnchor = anchor;
+		this.zoomAnchorOnCanvas = anchorOnCanvas;
+		this.zoomFrameScale = 1;
+		this.layout.beginZoom(anchor, anchorOnCanvas);
+	}
+
+	private showFrame(scale: number): void {
+		this.zoomFrameScale = scale;
+		this.layout.stepZoom(scale);
+	}
+
+	// Leave the zoom frames and commit the zoom. The state is cleared first, so the zoom is
+	// committed once even if the commit asks for another one.
+	private finishFrames(target: number): void {
+		const anchor = this.zoomAnchor;
+		const anchorOnCanvas = this.zoomAnchorOnCanvas;
+		this.framesRunning = false;
+		this.zoomTarget = null;
+		this.zoomAnchor = null;
+		this.zoomAnchorOnCanvas = undefined;
+		if (anchor) this.layout.endZoom(target, anchor, anchorOnCanvas);
+	}
+
+	// Take the zoom frames from the scale on screen to the target level, through the section
+	// container's own animation loop (startAnimating -> onAnimate -> onDraw -> onAnimationEnded),
+	// not the tile painter's requestAnimationFrame. The end of the animation commits the target.
+	private animateTo(target: number, durationMs: number): void {
+		const alreadyAnimating = this.zoomTarget !== null;
+		this.zoomTarget = target;
+		this.zoomStartScale = this.zoomFrameScale;
 		this.zoomEndScale = app.activeDocument.getZoomScale(
 			target,
 			app.map.getZoom(),
 		);
-		this.zoomStartScale = 1;
-		this.zoomFrameScale = 1;
+		this.animationDurationMs = durationMs;
 
-		layout.beginZoom(anchor);
-		this.startAnimating({ duration: this.zoomDurationMs });
+		if (alreadyAnimating) this.resetAnimation();
+		else if (
+			Math.abs(this.zoomEndScale / this.zoomStartScale - 1) < 0.001 ||
+			!this.startAnimating({})
+		)
+			this.finishFrames(target);
 	}
 
-	// One animation frame: interpolate the zoom-frame scale from zoomStartScale to
-	// zoomEndScale (target) and hand it to the layout, which the tiles section
-	// paints as this frame is drawn.
+	// One animation frame: move the zoom-frame scale from zoomStartScale to zoomEndScale
+	// (target) and hand it to the layout, which the tiles section paints as this frame is
+	// drawn. The scale changes by equal factors rather than equal steps, which the eye sees as
+	// an even zoom, and slows down toward the end.
 	public onAnimate(frameCount: number, elapsedTime: number): void {
-		const p =
-			this.zoomDurationMs > 0 ?
-				Math.min(1, elapsedTime / this.zoomDurationMs)
-			:	1;
-		this.zoomFrameScale =
-			this.zoomStartScale + (this.zoomEndScale - this.zoomStartScale) * p;
-		this.layout.stepZoom(this.zoomFrameScale);
+		if (this.zoomTarget === null) return;
+		const p = Math.min(1, elapsedTime / this.animationDurationMs);
+		const eased = 1 - Math.pow(1 - p, 3);
+		this.showFrame(
+			this.zoomStartScale *
+				Math.pow(this.zoomEndScale / this.zoomStartScale, eased),
+		);
+		// The frame at the final scale is still drawn, and the end comes after it.
+		if (p === 1) this.containerObject.stopAnimating();
 	}
 
 	// The zoom that a relative zoom step starts from: the target of the running zoom animation,
@@ -180,14 +225,10 @@ class ZoomControl extends CanvasSectionObject {
 		return this.zoomTarget !== null ? this.zoomTarget : app.map.getZoom();
 	}
 
-	// Commit the final zoom when the animation finishes.
-	// The pending target is cleared before the commit, so the zoom is committed once even if
+	// Commit the final zoom when the animation finishes. There is no target when a pinch took
+	// the frames over from the animation.
 	public onAnimationEnded(frameCount: number, elapsedTime: number): void {
-		const target = this.zoomTarget;
-		const anchor = this.zoomAnchor;
-		this.zoomTarget = null;
-		this.zoomAnchor = null;
-		if (target !== null && anchor) this.layout.endZoom(target, anchor);
+		if (this.zoomTarget !== null) this.finishFrames(this.zoomTarget);
 	}
 
 	// ---- Ctrl+wheel zoom ------------------------------------------------
@@ -208,8 +249,8 @@ class ZoomControl extends CanvasSectionObject {
 
 	// Ctrl+wheel zoom. ScrollSection routes the Ctrl+wheel here for Calc
 	// (plain wheel stays scrolling). The zoom moves at most one level per step,
-	// pivoting on the pointer; committed directly (no animation) so notches feel
-	// snappy.
+	// pivoting on the pointer. Steps that follow each other move the running animation on, so a
+	// turn of the wheel is one continuous zoom.
 	public onMouseWheel(
 		point: cool.SimplePoint,
 		delta: Array<number>,
@@ -248,26 +289,24 @@ class ZoomControl extends CanvasSectionObject {
 		// The point under the mouse is handed on with where it stood, for a layout that keeps it
 		// there.
 		const anchor = this.layout.canvasToDocumentPoint(point);
-		this.zoomTo(app.map.getZoom() + step, anchor, false, point);
+		this.zoomTo(this.getTargetZoom() + step, anchor, true, point);
 	}
 
 	// ---- Pinch zoom -----------------------------------------------------
-	// Distance between the two fingers when the gesture started, the
-	// document-space anchor (twips) under the pinch centre, and the running
-	// requested zoom (unclamped; zoomTo limits it). The zoom is committed when
-	// the gesture ends.
+	// The document follows the fingers: each move draws a zoom frame at the scale the fingers
+	// ask for, about the point between them.
+	private pinching: boolean = false;
+	// Distance between the two fingers, and the frame scale, that the scale is counted from.
 	private pinchStartDistance: number | null = null;
-	private pinchStartZoom: number | null = null;
-	private pinchAnchor: cool.SimplePoint | null = null;
-	/// The canvas point the pinch began at.
-	private pinchAnchorOnCanvas: cool.SimplePoint | null = null;
-	private pinchTargetZoom: number | null = null;
+	private pinchStartScale: number = 1;
+	// The fingers the distance belongs to.
+	private pinchFingers: string = '';
+	// The zoom the fingers ask for, which can lie past the zoom range, or null before they move.
+	private pinchRequestedZoom: number | null = null;
 
 	public onMultiTouchStart(e: TouchEvent): void {
 		this.pinchStartDistance = null;
-		this.pinchStartZoom = app.map.getZoom();
-		this.pinchAnchor = null;
-		this.pinchTargetZoom = null;
+		this.pinchRequestedZoom = null;
 	}
 
 	public onMultiTouchMove(
@@ -275,42 +314,72 @@ class ZoomControl extends CanvasSectionObject {
 		distance: number,
 		e: TouchEvent,
 	): void {
-		if (!this.layout) return;
+		if (!this.layout || !distance) return;
 		if (!this.inDocumentArea(point)) return;
 
-		// First move fixes the start distance and the anchor under the pinch.
-		if (this.pinchStartDistance === null) {
+		// The first move of two fingers fixes the distance that the scale is counted from. A
+		// finger that is lifted and put down elsewhere starts the count again from the scale on
+		// screen.
+		const fingers = this.fingersOf(e);
+		if (this.pinchStartDistance === null || fingers !== this.pinchFingers) {
 			this.pinchStartDistance = distance;
-			this.pinchAnchor = this.layout.canvasToDocumentPoint(point);
-			this.pinchAnchorOnCanvas = point.clone();
+			this.pinchFingers = fingers;
+			this.pinchStartScale = this.framesRunning ? this.zoomFrameScale : 1;
 			return;
 		}
-		if (!distance || !this.pinchStartDistance) return;
 
-		const ratio = distance / this.pinchStartDistance;
-		this.pinchTargetZoom = app.activeDocument.getScaleZoom(
-			ratio,
-			this.pinchStartZoom,
+		if (!this.pinching) {
+			this.pinching = true;
+			this.closePopups();
+			// Frames of an animation that still runs go on under the fingers.
+			if (this.zoomTarget !== null) {
+				this.zoomTarget = null;
+				this.containerObject.stopAnimating();
+				this.pinchStartScale = this.zoomFrameScale;
+			}
+			if (!this.framesRunning) {
+				// An animation that ran when the fingers came down can have ended since. The
+				// scale counts from the zoom it committed.
+				this.pinchStartScale = 1;
+				this.beginFrames(
+					this.layout.canvasToDocumentPoint(point),
+					point.clone(),
+				);
+			}
+		}
+
+		const activeDocument = app.activeDocument;
+		const requested = activeDocument.getScaleZoom(
+			(this.pinchStartScale * distance) / this.pinchStartDistance,
 		);
+		this.pinchRequestedZoom = requested;
+		this.showFrame(activeDocument.getZoomScale(app.map._limitZoom(requested)));
+		this.containerObject.requestReDraw();
+	}
+
+	private fingersOf(e: TouchEvent): string {
+		return Array.from(e.touches)
+			.map((touch) => touch.identifier)
+			.join(' ');
 	}
 
 	public onMultiTouchEnd(e: TouchEvent): void {
-		if (this.pinchTargetZoom !== null && this.pinchAnchor) {
-			const delta = this.pinchTargetZoom - this.pinchStartZoom;
-			const finalZoom =
-				delta > 0 ?
-					Math.ceil(this.pinchTargetZoom)
-				:	Math.floor(this.pinchTargetZoom);
-			this.zoomTo(
-				finalZoom,
-				this.pinchAnchor,
-				false,
-				this.pinchAnchorOnCanvas ?? undefined,
-			);
-		}
 		this.pinchStartDistance = null;
-		this.pinchTargetZoom = null;
-		this.pinchAnchor = null;
-		this.pinchAnchorOnCanvas = null;
+		if (!this.pinching) return;
+		this.pinching = false;
+
+		const requested = Math.round(this.pinchRequestedZoom);
+		this.pinchRequestedZoom = null;
+		const target = app.map._limitZoom(requested);
+
+		// A pinch past the end of the zoom range can lead to or from the Overview slide.
+		if (requested !== target && target === app.map.getZoom()) {
+			this.finishFrames(target);
+			OverviewFade.handleZoomBeyondLimit(requested);
+			return;
+		}
+
+		if (window.L.Browser.cypressTest) this.finishFrames(target);
+		else this.animateTo(target, ZoomControl.settleDurationMs);
 	}
 }

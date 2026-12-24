@@ -157,16 +157,18 @@ window.L.TileSectionManager = window.L.Class.extend({
 	 * (probably this should be encoded into the type, e.g. with an overload when this is converted to TypeScript)
 	 **/
 	_getZoomDocPos: function (pinchCenter, pinchStartCenter, paneBounds, freezePane, splitPos, scale, findFreePaneCenter) {
+		// Only a sheet starts at the start of the frame. Other documents can stand in the middle
+		// of it with a margin on either axis.
 		let xMin = 0;
-		const hasXMargin = !this._layer.isCalc();
-		if (hasXMargin) {
+		const hasMargin = !this._layer.isCalc();
+		if (hasMargin) {
 			xMin = -Infinity;
 		} else if (paneBounds.min.x > 0) {
 			xMin = splitPos.x;
 		}
 
 		let yMin = 0;
-		if (paneBounds.min.y < 0) {
+		if (hasMargin || paneBounds.min.y < 0) {
 			yMin = -Infinity;
 		} else if (paneBounds.min.y > 0) {
 			yMin = splitPos.y;

@@ -78,7 +78,18 @@ class ViewLayoutWriter extends ViewLayoutBase {
 	protected override getCenteringOffset(): number[] {
 		Util.ensureValue(app.activeDocument);
 
-		const frame = this.frameSize;
+		// Recompute the comment shift only when it may have changed; otherwise
+		// reuse the cached value so scrolling never moves the page horizontally.
+		if (this.commentMarginDirty && app.activeDocument.fileSize.pX > 0) {
+			this.commentMarginShift = this.computeDocumentScrollOffset();
+			this.commentMarginDirty = false;
+		}
+		return super.getCenteringOffset();
+	}
+
+	protected override centeringOffsetAt(scale: number): number[] {
+		Util.ensureValue(app.activeDocument);
+
 		// Centre on fileSize, NOT viewSize: the comment section inflates viewSize
 		// to (page + comment column) so the comment stays scrollable
 		// (CommentListSection.update), which makes viewSize.x toggle and the page
@@ -87,25 +98,18 @@ class ViewLayoutWriter extends ViewLayoutBase {
 		// CommentListSection.update) - so centring on it keeps the page and the
 		// comment aligned.
 		const content = app.activeDocument.fileSize;
-		if (content.pX <= 0) return [0, 0]; // before the first status
+		if (content.x <= 0) return [0, 0]; // before the first status
 
 		// Centre the page horizontally, then shift it left by the (cached) comment
 		// margin. Vertical stays a no-op (the document is taller than the viewport).
-		let centerX = Math.max(0, Math.round((frame.pX - content.pX) / 2));
-
-		// Recompute the comment shift only when it may have changed; otherwise
-		// reuse the cached value so scrolling never moves the page horizontally.
-		if (this.commentMarginDirty) {
-			this.commentMarginShift = this.computeDocumentScrollOffset();
-			this.commentMarginDirty = false;
-		}
-		centerX +=
-			document.documentElement.dir === 'rtl' ?
-				this.commentMarginShift
-			:	-this.commentMarginShift;
-
-		const centerY = Math.max(0, Math.round((frame.pY - content.pY) / 2));
-		return [centerX, centerY];
+		const [centerX, centerY] = this.centreInFrame(content, scale);
+		return [
+			centerX +
+				(document.documentElement.dir === 'rtl' ?
+					this.commentMarginShift
+				:	-this.commentMarginShift),
+			centerY,
+		];
 	}
 
 	// The page starts at its centring offset, not at zero, so the

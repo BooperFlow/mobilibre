@@ -176,6 +176,18 @@ class ViewLayoutCalc extends ViewLayoutBase {
 		return result;
 	}
 
+	public override canvasPointOfAnchor(
+		point: cool.SimplePoint,
+	): cool.SimplePoint {
+		const result = super.canvasPointOfAnchor(point);
+		if (this.isRTL())
+			result.pX =
+				this._documentAnchorPosition[0] * 2 +
+				this.getDocumentAnchorSection().size[0] -
+				result.pX;
+		return result;
+	}
+
 	// A zoom keeps the cell the user works in on screen: the anchor is the top
 	// left corner of the cell cursor, or the middle of a cell selection when
 	// there is no cell cursor in view. With neither on screen the middle of the
@@ -390,6 +402,18 @@ class ViewLayoutCalc extends ViewLayoutBase {
 		);
 	}
 
+	// A sheet starts at the start of the frame, also when it is smaller.
+	protected override centeringOffsetAt(scale: number): number[] {
+		return [0, 0];
+	}
+
+	// The document runs from the right edge of the frame in RTL.
+	protected override pivotOfCanvasPoint(point: cool.SimplePoint): number[] {
+		const pivot = super.pivotOfCanvasPoint(point);
+		if (this.isRTL()) pivot[0] = this.frameSize.pX - pivot[0];
+		return pivot;
+	}
+
 	// Calc has one shape for the viewed rectangle, so both a scroll and a zoom
 	// arrive at it the same way.
 	protected override refreshVisibleAreaRectangle(): void {
@@ -519,6 +543,28 @@ class ViewLayoutCalc extends ViewLayoutBase {
 	// Recompute the visible entries of the row and column headers after a
 	// scroll. _updateCanvas() refreshes each header's HeaderInfo from the
 	// current viewed rectangle and requests a redraw; onDraw stays draw-only.
+	// The row and column headers follow the cells through a zoom.
+	public override stepZoom(scale: number): void {
+		super.stepZoom(scale);
+		for (const name of [
+			app.CSections.RowHeader.name,
+			app.CSections.ColumnHeader.name,
+		]) {
+			const header = app.sectionContainer.getSectionWithName(name) as any;
+			if (header && header._headerInfo) header._headerInfo.update(header);
+		}
+	}
+
+	public override endZoom(
+		targetZoom: number,
+		anchorTwips: cool.SimplePoint,
+		anchorOnCanvas?: cool.SimplePoint,
+	): void {
+		super.endZoom(targetZoom, anchorTwips, anchorOnCanvas);
+		// No zoom event refreshes the headers when the zoom ends at the level it began with.
+		this.refreshHeaders();
+	}
+
 	private refreshHeaders(): void {
 		const rowHeader = app.sectionContainer.getSectionWithName(
 			app.CSections.RowHeader.name,

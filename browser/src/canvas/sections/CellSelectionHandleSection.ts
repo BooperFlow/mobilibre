@@ -15,6 +15,7 @@ class CellSelectionHandle extends CanvasSectionObject {
 	drawingOrder: number = app.CSections.DefaultForDocumentObjects.drawingOrder;
 	zIndex: number = app.CSections.DefaultForDocumentObjects.zIndex;
 	documentObject: boolean = true;
+	placedByCentre: boolean = true;
 	// Text span of the formula reference under the handle, or null on the cell selection.
 	textSelection: string | null = null;
 	// True on the reference nearest to the formula selection.

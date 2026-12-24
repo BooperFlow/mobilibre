@@ -276,7 +276,8 @@ class CanvasSectionContainer {
 		this.clearColor = window.getComputedStyle(document.documentElement).getPropertyValue('--color-canvas');
 		// Set document background color to the app background color for now until we get the real color from the kit
 		// through a LOK_CALLBACK_DOCUMENT_BACKGROUND_COLOR
-		this.documentBackgroundColor = window.getComputedStyle(document.documentElement).getPropertyValue('--color-background-document');
+		this.documentBackgroundColor = window.getComputedStyle(document.documentElement).getPropertyValue(
+			disableDrawing ? '--color-background-document' : '--color-background-page');
 
 		// If CanvasTileLayer.js:this._layer.isCalc()
 		if (disableDrawing) {
@@ -1181,12 +1182,34 @@ class CanvasSectionContainer {
 
 	/// Places the document objects on the canvas where the view and the scale of a zoom animation
 	/// frame show them. Their places in the document stay as they are.
-	public placeDocumentObjectsForZoomFrame(): void {
+	public placeDocumentObjectsForZoomFrame(scale: number): void {
 		if (this.documentAnchor === null) return;
 
+		const directionX = app.map._docLayer.isCalcRTL() ? -1 : 1;
 		for (const section of this.sections) {
-			if (section.documentObject === true)
-				section.myTopLeft = this.getMyTopLeftForDocumentObject(section);
+			if (section.documentObject !== true) continue;
+			section.myTopLeft = this.getMyTopLeftForDocumentObject(section);
+
+			// Zooming out brings objects into view that were past its edge. The ones that leave
+			// the view are drawn outside of the canvas until the zoom ends. The size is in pixels
+			// of the scale the zoom started from.
+			const sizeToTwips = app.pixelsToTwips * scale;
+			if (!section.isVisible && app.isRectangleVisibleInTheDisplayedArea([
+				section.documentPosition.x,
+				section.documentPosition.y,
+				Math.round(section.size[0] * sizeToTwips),
+				Math.round(section.size[1] * sizeToTwips)
+			])) {
+				section.isVisible = true;
+				section.onDocumentObjectVisibilityChange();
+			}
+
+			if (section.placedByCentre) {
+				// The place in the document is the one of the corner, which is half a section away
+				// from the centre at the scale the zoom started from.
+				section.myTopLeft[0] += directionX * Math.round(section.size[0] * 0.5 * (scale - 1));
+				section.myTopLeft[1] += Math.round(section.size[1] * 0.5 * (scale - 1));
+			}
 		}
 	}
 
@@ -1752,6 +1775,14 @@ class CanvasSectionContainer {
 	}
 
 	public onTouchCancel (e: TouchEvent) {
+		// The system took a gesture of several fingers over. No touch end follows for the fingers
+		// it cancelled, so the sections that act on the gesture hear of its end here.
+		if (this.multiTouch && e.touches.length === 0) {
+			this.multiTouch = false;
+			const section: CanvasSectionObject = this.getSectionWithName(this.sectionOnMouseDown);
+			if (section)
+				this.propagateOnMultiTouchEnd(section, e);
+		}
 		this.clearMousePositions();
 		this.stopLongPress();
 	}

@@ -713,9 +713,15 @@ export class TilesSection extends CanvasSectionObject {
 		if (area.min.y < 0)
 			area.min.y = 0;
 
+		// A level with no tiles at all can not win, and looking up each tile of the area in it
+		// costs the most at the high levels.
+		const levelsWithTiles = new Set<number>();
+		RenderManager.getTiles().forEach((tile: Tile) => levelsWithTiles.add(tile.coords.z));
+
 		var minZoom = <number> this.map.options.minZoom;
 		var maxZoom = <number> this.map.options.maxZoom;
 		for (var zoom = minZoom; zoom <= maxZoom; ++zoom) {
+			if (!levelsWithTiles.has(zoom)) continue;
 			var availAreaScore = 0; // Higher the better.
 			var hasTiles = false;
 
@@ -939,6 +945,108 @@ export class TilesSection extends CanvasSectionObject {
 		this._vectorZoomSnapshot = undefined;
 	}
 
+	// The stacked pages as the view shows them when a zoom starts, for a layout whose pages stand
+	// elsewhere on screen than in the document. Its zoom frames are drawn scaled from it.
+	private _pagesZoomSnapshot: HTMLCanvasElement | undefined = undefined;
+
+	/// Keep the pages as the view shows them now for the zoom frames, in a layout that needs it.
+	public capturePagesZoomSnapshot(): void {
+		this._pagesZoomSnapshot = undefined;
+		const layout = app.activeDocument.activeLayout;
+		if (!layout.buildsViewedRectangleFromPages() || layout.type === 'ViewLayoutFileBased')
+			return;
+		const snapshot = document.createElement('canvas');
+		snapshot.width = this.size[0];
+		snapshot.height = this.size[1];
+		const context = snapshot.getContext('2d');
+		if (!context) return;
+
+		const shown = this.context;
+		this.context = context;
+		try {
+			this.onDraw();
+		} finally {
+			this.context = shown;
+		}
+		this._pagesZoomSnapshot = snapshot;
+	}
+
+	public dropPagesZoomSnapshot(): void {
+		this._pagesZoomSnapshot = undefined;
+	}
+
+	// Draw the zoom frame of a layout of stacked pages. start is where the view begins, in core
+	// pixels of the scroll position's space at the scale the zoom started from.
+	private _drawStackedPagesZoomFrame(viewBounds: cool.Bounds, start: cool.Point, scale: number): void {
+		const layout = app.activeDocument.activeLayout;
+		if (layout.type === 'ViewLayoutFileBased') {
+			this._drawFileBasedZoomFrame(layout as ViewLayoutFileBased, start, scale);
+			return;
+		}
+		if (!this._pagesZoomSnapshot) return;
+		this.context.drawImage(
+			this._pagesZoomSnapshot,
+			(viewBounds.min.x - start.x) * scale, (viewBounds.min.y - start.y) * scale,
+			this._pagesZoomSnapshot.width * scale, this._pagesZoomSnapshot.height * scale);
+	}
+
+	private _drawFileBasedZoomFrame(layout: ViewLayoutFileBased, start: cool.Point, scale: number): void {
+		const tileSize = RenderManager.tileSize;
+		const zoom = Math.round(this.map.getZoom());
+		const viewWidth = this.size[0] / scale;
+		const viewHeight = this.size[1] / scale;
+
+		for (let i = 0; i < layout.viewRectangles.length; i++) {
+			const page = layout.getViewPartRectAtRatio(i, app.twipsToPixels);
+			// The view on this page, in its own core pixels.
+			const viewX = start.x - page.x;
+			const viewY = start.y - page.y;
+			if (viewX >= page.w || viewY >= page.h || viewX + viewWidth <= 0 || viewY + viewHeight <= 0)
+				continue;
+
+			// Neighbouring tiles share the rounded edge, so no line shows between them.
+			const toX = (x: number) => Math.round((x - viewX) * scale);
+			const toY = (y: number) => Math.round((y - viewY) * scale);
+
+			this.context.fillStyle = this.containerObject.getDocumentBackgroundColor();
+			this.context.fillRect(toX(0), toY(0), toX(page.w) - toX(0), toY(page.h) - toY(0));
+
+			const part = this.sectionProperties.docLayer.getPartFromIndex(i);
+			if (!part) continue;
+			const firstX = Math.floor(Math.max(0, viewX) / tileSize) * tileSize;
+			const firstY = Math.floor(Math.max(0, viewY) / tileSize) * tileSize;
+			const endX = Math.min(page.w, viewX + viewWidth);
+			const endY = Math.min(page.h, viewY + viewHeight);
+			for (let y = firstY; y < endY; y += tileSize) {
+				for (let x = firstX; x < endX; x += tileSize) {
+					const tile = RenderManager.get(new TileCoordData(x, y, zoom, part, 0));
+					if (!tile || !tile.isReadyToDraw()) continue;
+					const width = Math.min(tileSize, page.w - x);
+					const height = Math.min(tileSize, page.h - y);
+					this.drawTileToCanvasCrop(
+						tile, this.context,
+						0, 0, width, height,
+						toX(x), toY(y), toX(x + width) - toX(x), toY(y + height) - toY(y));
+				}
+			}
+		}
+	}
+
+	// Zooming out brings pages into view that have no tiles yet. Their paper is drawn below the
+	// tiles, as it is in a view that does not zoom. start is where the view begins in the
+	// document, in core pixels of the scale the zoom started from.
+	private _drawWriterPagesOfZoomFrame(start: cool.Point, baseTwipsToPixels: number, scale: number): void {
+		this.context.fillStyle = this.containerObject.getDocumentBackgroundColor();
+		for (const page of app.file.writer.pageRectangleList) {
+			const left = Math.round((page[0] * baseTwipsToPixels - start.x) * scale);
+			const top = Math.round((page[1] * baseTwipsToPixels - start.y) * scale);
+			const width = Math.round(page[2] * baseTwipsToPixels * scale);
+			const height = Math.round(page[3] * baseTwipsToPixels * scale);
+			if (left < this.size[0] && top < this.size[1] && left + width > 0 && top + height > 0)
+				this.context.fillRect(left, top, width, height);
+		}
+	}
+
 	// Draw the zoom frame of a pane from the snapshot, scaled and placed the way a tile is. The
 	// snapshot shows the pane's bounds at the pane's place on the canvas.
 	private _drawVectorZoomFrame(paneBounds: cool.Bounds, docRange: cool.Bounds, destPos: cool.Point, scale: number): void {
@@ -985,6 +1093,22 @@ export class TilesSection extends CanvasSectionObject {
 		// clear the document area first.
 		this.context.fillStyle = this.containerObject.getClearColor();
 		this.context.fillRect(0, 0, viewSize.x, viewSize.y);
+
+		if (app.activeDocument.activeLayout.buildsViewedRectangleFromPages()) {
+			// The view and the scale of the document stay as they were: the pages are laid out by
+			// them, and only the picture of the pages is scaled.
+			const start = tsManager._getZoomDocPos(
+				tsManager._newCenter,
+				tsManager._layer._pinchStartCenter,
+				ctx.viewBounds,
+				{ freezeX: false, freezeY: false },
+				splitPos,
+				scale,
+				false /* findFreePaneCenter? */
+			).topLeft;
+			this._drawStackedPagesZoomFrame(ctx.viewBounds, start, scale);
+			return;
+		}
 
 		var paneBoundsList = ctx.paneBoundsList;
 
@@ -1065,6 +1189,8 @@ export class TilesSection extends CanvasSectionObject {
 				continue;
 			}
 			var canvasContext = this.context;
+			if (docLayer._docType === 'text' && tsManager._zoomBaseTwipsToPixels)
+				this._drawWriterPagesOfZoomFrame(docPos.topLeft, tsManager._zoomBaseTwipsToPixels, scale);
 
 			var bestZoomSrc = zoom;
 			var sheetGeometry = docLayer.sheetGeometry;
@@ -1151,11 +1277,7 @@ export class TilesSection extends CanvasSectionObject {
 					Math.round(size.y * basePixelsToTwips),
 				),
 			);
-			// A layout that builds its viewed rectangle from its pages places the document from
-			// its scroll position, which a frame leaves as it was, so its document objects stay
-			// where they are.
-			if (!app.activeDocument.activeLayout.buildsViewedRectangleFromPages())
-				this.containerObject.placeDocumentObjectsForZoomFrame();
+			this.containerObject.placeDocumentObjectsForZoomFrame(scale);
 		}
 	}
 

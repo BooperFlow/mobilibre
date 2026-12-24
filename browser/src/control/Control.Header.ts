@@ -859,6 +859,12 @@ export class HeaderInfo {
 	}
 
 	isHeaderEntryHighLighted (cellSelections: cool.SimpleRectangle[], ordinate: number): boolean {
+		// The geometry of the sheet stays at the scale a zoom started from, while the selections are
+		// read at the scale of the zoom frame on screen.
+		const painter = this._map._docLayer._painter;
+		if (painter && painter._inZoomAnim && painter._zoomBaseTwipsToPixels)
+			ordinate *= window.app.twipsToPixels / painter._zoomBaseTwipsToPixels;
+
 		if (this._isColumn && this._map.wholeRowSelected)
 			return true;
 		else if (!this._isColumn && this._map.wholeColumnSelected)

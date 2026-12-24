@@ -1828,6 +1828,243 @@ describe('ViewLayout', function () {
 			nodeassert.strictEqual(bounds.min.y, layout.viewedRectangle.pY1);
 		});
 
+		// Zoom frames and the zoom that ends them have to place the view alike, or the document
+		// jumps when the fingers lift. Each case compares the frame at the final scale with the
+		// view after the zoom, for a point near the edges of the document and one amid it.
+		function checkLastZoomFrame(
+			layout: any,
+			anchors: cool.SimplePoint[],
+			viewStart: () => number[],
+		): void {
+			const docLayer: any = app.map._docLayer;
+			const baseScale = app.twipsToPixels;
+			const setScale = (scale: number) => {
+				app.twipsToPixels = scale;
+				app.pixelsToTwips = 1 / scale;
+			};
+			for (const factor of [0.3, 0.6, 1.2, 2.5]) {
+				docLayer._updateTileTwips = () => setScale(baseScale * factor);
+				for (const anchor of anchors) {
+					for (const pinched of [false, true]) {
+						setScale(baseScale);
+						const frame = layout.zoomFrameViewStart(
+							anchor,
+							pinched ? [200, 600] : null,
+							baseScale,
+							factor,
+						);
+						// Any other level will do, as the scale comes from the stub above.
+						layout.applyZoom(
+							(app.map as any)._zoom === 12 ? 11 : 12,
+							anchor,
+							pinched ? cool.SimplePoint.fromCorePixels([200, 600]) : undefined,
+						);
+						while (app.layoutingService.runTheTopTask());
+						const after = viewStart();
+						for (const axis of [0, 1]) {
+							const expected = (axis ? frame.y : frame.x) * factor;
+							nodeassert.ok(
+								Math.abs(after[axis] - expected) <= 2,
+								`axis ${axis}, scale ${factor}, anchor ${anchor.toArray()}, ` +
+									`${pinched ? 'pinch' : 'middle'}: ` +
+									`frame ${expected}, view ${after[axis]}`,
+							);
+						}
+					}
+				}
+			}
+			setScale(baseScale);
+		}
+
+		const zoomAnchorsForTest = (): cool.SimplePoint[] => [
+			new cool.SimplePoint(300, 300),
+			new cool.SimplePoint(40000, 40000),
+			new cool.SimplePoint(74000, 74000),
+		];
+
+		it('The last zoom frame shows what the finished zoom shows', function () {
+			const layout = setupBaseLayoutForTest();
+			checkLastZoomFrame(layout, zoomAnchorsForTest(), () => [
+				layout.viewedRectangle.pX1,
+				layout.viewedRectangle.pY1,
+			]);
+		});
+
+		it('Impress: the last zoom frame shows what the finished zoom shows', function () {
+			setupBaseLayoutForTest();
+			const layout = new ViewLayoutImpress();
+			app.activeDocument.activeLayout = layout;
+			layout.viewSize = app.activeDocument.fileSize.clone();
+			checkLastZoomFrame(layout, zoomAnchorsForTest(), () => [
+				layout.viewedRectangle.pX1,
+				layout.viewedRectangle.pY1,
+			]);
+		});
+
+		it('Calc: the last zoom frame shows what the finished zoom shows', function () {
+			const { layout } = setupCalcForTest();
+			checkLastZoomFrame(layout, zoomAnchorsForTest(), () => [
+				layout.viewedRectangle.pX1,
+				layout.viewedRectangle.pY1,
+			]);
+		});
+
+		it('Calc: a zoom about the cell cursor starts from the view as it is', function () {
+			const { layout } = setupCalcForTest();
+			layout.scrollProperties.viewX = 700;
+			layout.scrollProperties.viewY = 900;
+			layout.rebuildViewedRectangle();
+			const cell = cool.SimplePoint.fromCorePixels([800, 1000]);
+
+			for (const rtl of [false, true]) {
+				(app.map._docLayer as any).isCalcRTL = () => rtl;
+				const onCanvas = layout.canvasPointOfAnchor(cell);
+				nodeassert.ok(
+					layout.canvasToDocumentPoint(onCanvas).distanceTo(cell.toArray()) <
+						30,
+				);
+				const start = (layout as any).zoomFrameViewStart(
+					cell,
+					(layout as any).pivotOfCanvasPoint(onCanvas),
+					app.twipsToPixels,
+					1,
+				);
+				nodeassert.ok(Math.abs(start.x - 700) <= 1, 'x ' + start.x);
+				nodeassert.ok(Math.abs(start.y - 900) <= 1, 'y ' + start.y);
+			}
+		});
+
+		it('Calc: only a zoom about a point on screen can stop the view from following the cursor', function () {
+			const { layout } = setupCalcForTest();
+			const updateBefore = (app as any).updateFollowingUsers;
+			let updates = 0;
+			(app as any).updateFollowingUsers = () => updates++;
+			try {
+				const point = cool.SimplePoint.fromCorePixels([200, 600]);
+				layout.applyZoom(11, point);
+				nodeassert.equal(updates, 0);
+				layout.applyZoom(12, point, point);
+				nodeassert.equal(updates, 1);
+			} finally {
+				(app as any).updateFollowingUsers = updateBefore;
+			}
+		});
+
+		it('File based view: the last zoom frame shows what the finished zoom shows', function () {
+			setupBaseLayoutForTest();
+			const map: any = app.map;
+			Object.assign(map._docLayer, {
+				_docType: 'presentation',
+				_parts: 5,
+				_partWidthTwips: 28000,
+				_partHeightTwips: 15750,
+				_spaceBetweenParts: 300,
+				_checkSelectedPart: () => {},
+				getPartFromIndex: (index: number) => String(index),
+			});
+			const layout: any = new ViewLayoutFileBased();
+			app.activeDocument.activeLayout = layout;
+			map.fire = (name: string) => {
+				if (name === 'zoomend') layout.reset();
+			};
+			layout.commitVisibleAreaAndRequestTiles = () => {};
+
+			// The scroll position counts from the start of the layout, whose width follows the
+			// scale, while a frame counts from the start it had when the zoom began. The left
+			// edge of a page on the canvas is the same thing in both.
+			const pageLeftAtStart = layout.viewRectangles[0].pX1;
+			const checked = Object.create(layout);
+			checked.zoomFrameViewStart = (...args: any[]) => {
+				// Every case starts from the pages laid out at the starting scale.
+				layout.resetViewLayout();
+				const start = layout.zoomFrameViewStart(...args);
+				return new cool.Point(start.x - pageLeftAtStart, start.y);
+			};
+			checked.applyZoom = (...args: any[]) => {
+				layout.applyZoom(...args);
+			};
+			const zoomed = () => [
+				layout.scrollProperties.viewX - layout.viewRectangles[0].pX1,
+				layout.scrollProperties.viewY,
+			];
+			checkLastZoomFrame(
+				checked,
+				[
+					new cool.SimplePoint(1000, 1000),
+					new cool.SimplePoint(14000, 40000),
+					new cool.SimplePoint(27000, 79000),
+				],
+				zoomed,
+			);
+		});
+
+		// The fingers of a pinch drive the zoom frames directly, and the zoom itself is
+		// committed once, at the whole level nearest to where they lifted.
+		it('A pinch zooms with the fingers and ends at the nearest zoom level', function () {
+			setupBaseLayoutForTest();
+			const calls: string[] = [];
+			const scales: number[] = [];
+			const layout: any = {
+				canvasToDocumentPoint: (point: cool.SimplePoint) => point.clone(),
+				beginZoom: () => calls.push('begin'),
+				stepZoom: (scale: number) => scales.push(scale),
+				endZoom: (target: number) => calls.push('end ' + target),
+			};
+			const control: any = new ZoomControl();
+			Object.defineProperty(control, 'layout', { value: layout });
+			control.containerObject = {
+				requestReDraw: () => {},
+				stopAnimating: () => calls.push('stop'),
+				startAnimating: () => {
+					calls.push('animate');
+					return true;
+				},
+			};
+			const point = cool.SimplePoint.fromCorePixels([500, 400]);
+			const touches = (...ids: number[]) => ({
+				touches: ids.map((identifier) => ({ identifier })),
+			});
+
+			control.onMultiTouchStart(touches(0, 1));
+			control.onMultiTouchMove(point, 100, touches(0, 1));
+			nodeassert.deepStrictEqual(calls, [], 'fingers that rest zoom nothing');
+
+			control.onMultiTouchMove(point, 110, touches(0, 1));
+			control.onMultiTouchMove(point, 150, touches(0, 1));
+			nodeassert.ok(Math.abs(scales[0] - 1.1) < 1e-9);
+			nodeassert.ok(Math.abs(scales[1] - 1.5) < 1e-9);
+
+			// Another finger at another distance leaves the scale as it is.
+			control.onMultiTouchMove(point, 300, touches(0, 2));
+			control.onMultiTouchMove(point, 300, touches(0, 2));
+			nodeassert.ok(Math.abs(scales[2] - 1.5) < 1e-9);
+			nodeassert.deepStrictEqual(calls, ['begin']);
+
+			// 1.5 is 2.2 levels of 1.2 above level 10.
+			control.onMultiTouchEnd(touches());
+			nodeassert.strictEqual(control.getTargetZoom(), 12);
+			nodeassert.deepStrictEqual(calls, ['begin', 'animate']);
+
+			control.onAnimate(1, 1000);
+			nodeassert.ok(Math.abs(scales[3] - 1.44) < 1e-9);
+			control.onAnimationEnded(2, 1016);
+			nodeassert.deepStrictEqual(calls, ['begin', 'animate', 'stop', 'end 12']);
+			control.onAnimationEnded(3, 1032);
+			nodeassert.strictEqual(calls.length, 4, 'the zoom is committed once');
+
+			// Fingers that come down while a pinch settles and move after it is committed go on
+			// from the committed zoom.
+			control.onMultiTouchStart(touches(0, 1));
+			control.onMultiTouchMove(point, 100, touches(0, 1));
+			control.onMultiTouchMove(point, 150, touches(0, 1));
+			control.onMultiTouchEnd(touches());
+			control.onMultiTouchStart(touches(3, 4));
+			control.onMultiTouchMove(point, 100, touches(3, 4));
+			control.onAnimationEnded(4, 1048);
+			control.onMultiTouchMove(point, 101, touches(3, 4));
+			nodeassert.ok(Math.abs(scales[scales.length - 1] - 1.01) < 1e-9);
+		});
+
 		// A read-only document has no cursor marker, while its text cursor can still count as
 		// visible.
 		it('A zoom finishes in a read-only document with a visible text cursor', function () {

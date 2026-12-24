@@ -20,6 +20,14 @@ class ViewLayoutFileBased extends ViewLayoutBase {
 	public documentRectangles = Array<cool.SimpleRectangle>();
 	public viewRectangles = Array<cool.SimpleRectangle>();
 
+	/// The height of the stack of pages, in twips.
+	private stackHeight: number = 0;
+
+	/// The point that the zoom being applied keeps in place (twips), and its place on the frame
+	/// in core pixels.
+	private pendingZoomAnchor:
+		{ point: cool.SimplePoint; pivot: number[] } | undefined;
+
 	constructor() {
 		super();
 
@@ -101,6 +109,7 @@ class ViewLayoutFileBased extends ViewLayoutBase {
 
 			cumulativeY += size.h + gap;
 		}
+		this.stackHeight = cumulativeY;
 
 		this._viewSize.pX = Math.max(
 			Math.round(layoutWidthTwips * app.twipsToPixels),
@@ -142,7 +151,101 @@ class ViewLayoutFileBased extends ViewLayoutBase {
 		if (!app.map._docLayer || !app.map._docLayer._parts) return;
 
 		this.resetViewLayout();
-		app.layoutingService.appendLayoutingTask(() => this.updateViewData());
+
+		const zoomAnchor = this.pendingZoomAnchor;
+		this.pendingZoomAnchor = undefined;
+		app.layoutingService.appendLayoutingTask(() => {
+			if (zoomAnchor) this.placeZoomAnchor(zoomAnchor);
+			this.updateViewData();
+			if (zoomAnchor) app.map._docLayer._checkSelectedPart();
+		});
+	}
+
+	// A zoom about a point keeps it at its place on the frame, or puts it in the middle. The
+	// zoomend listener (reset) runs inside the base call and takes the anchor over for the task
+	// that builds the view. A zoom with no point leaves the scroll position as it is.
+	public override applyZoom(
+		targetZoom: number,
+		anchorTwips?: cool.SimplePoint,
+		anchorOnCanvas?: cool.SimplePoint,
+	): void {
+		if (anchorTwips) {
+			const frame = this.frameSize;
+			this.pendingZoomAnchor = {
+				point: anchorTwips.clone(),
+				pivot:
+					anchorOnCanvas ?
+						this.pivotOfCanvasPoint(anchorOnCanvas)
+					:	[frame.pX / 2, frame.pY / 2],
+			};
+		}
+		super.applyZoom(targetZoom, anchorTwips, anchorOnCanvas);
+		this.pendingZoomAnchor = undefined;
+	}
+
+	private placeZoomAnchor(anchor: {
+		point: cool.SimplePoint;
+		pivot: number[];
+	}): void {
+		const index = this.getClosestRectangleIndex(anchor.point);
+		const documentRectangle = this.documentRectangles[index];
+		const viewRectangle = this.viewRectangles[index];
+		if (!documentRectangle || !viewRectangle) return;
+
+		this.setScrollPosition(
+			viewRectangle.pX1 +
+				(anchor.point.pX - documentRectangle.pX1) -
+				anchor.pivot[0],
+			viewRectangle.pY1 +
+				(anchor.point.pY - documentRectangle.pY1) -
+				anchor.pivot[1],
+		);
+	}
+
+	// The pages stay stacked in one column in the middle of the canvas at every scale, so the
+	// place the finished zoom puts them is known for each frame.
+	protected override zoomFrameViewStart(
+		anchor: cool.SimplePoint,
+		pivot: number[] | null,
+		baseScale: number,
+		factor: number,
+	): cool.Point {
+		const index = this.getClosestRectangleIndex(anchor);
+		const documentRectangle = this.documentRectangles[index];
+		const viewRectangle = this.viewRectangles[index];
+		if (!documentRectangle || !viewRectangle)
+			return super.zoomFrameViewStart(anchor, pivot, baseScale, factor);
+
+		const scale = baseScale * factor;
+		const frame = this.frameSize;
+		const [pivotX, pivotY] = pivot ?? [frame.pX / 2, frame.pY / 2];
+		const widest = this.documentRectangles.reduce(
+			(width, page) => Math.max(width, page.width),
+			0,
+		);
+		const layoutWidth = Math.max(
+			widest * scale,
+			app.sectionContainer.getViewSize()[0],
+		);
+		const pageLeft = (layoutWidth - viewRectangle.width * scale) / 2;
+
+		const scroll = (at: number, extent: number, size: number): number =>
+			Math.min(Math.max(0, extent - size), Math.max(0, at));
+		const scrollX = scroll(
+			pageLeft + (anchor.x - documentRectangle.x1) * scale - pivotX,
+			layoutWidth,
+			frame.pX,
+		);
+		const scrollY = scroll(
+			anchor.y * scale - pivotY,
+			this.stackHeight * scale,
+			frame.pY,
+		);
+
+		return new cool.Point(
+			viewRectangle.x1 * baseScale - (pageLeft - scrollX) / factor,
+			scrollY / factor,
+		);
 	}
 
 	// Per-part document rect (X=0 baseline, cumulative Y) in pixels at `ratio`.
@@ -334,3 +437,5 @@ ViewLayoutFileBased.prototype.documentToViewY =
 	ViewLayoutMultiPage.prototype.documentToViewY;
 ViewLayoutFileBased.prototype.canvasToDocumentPoint =
 	ViewLayoutMultiPage.prototype.canvasToDocumentPoint;
+ViewLayoutFileBased.prototype.zoomAnchorPoint =
+	ViewLayoutMultiPage.prototype.zoomAnchorPoint;

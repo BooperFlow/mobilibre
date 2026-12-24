@@ -22,6 +22,7 @@ class CanvasSectionObject {
 	boundToSection: string = null;
 	anchor: Array<string> | Array<Array<string>> = [];
 	documentObject: boolean = false; // If true, the section is a document object.
+	placedByCentre: boolean = false; // Valid for document objects. The centre of the section, whose size does not follow the zoom, marks a place in the document.
 	documentPosition: cool.SimplePoint = new cool.SimplePoint(0, 0); // Used with document objects.
 	boundingRectangle: cool.SimpleRectangle = new cool.SimpleRectangle(0, 0, 0, 0);
 	// When section is a document object, its position should be the real position inside the document, in core pixels.

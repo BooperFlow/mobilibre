@@ -202,6 +202,21 @@ class ViewLayoutBase {
 		return result;
 	}
 
+	// The canvas point that a document point in view stands at, the inverse of
+	// canvasToDocumentPoint.
+	public canvasPointOfAnchor(point: cool.SimplePoint): cool.SimplePoint {
+		if (this.buildsViewedRectangleFromPages())
+			return cool.SimplePoint.fromCorePixels([
+				this.documentToViewX(point),
+				this.documentToViewY(point),
+			]);
+
+		return cool.SimplePoint.fromCorePixels([
+			point.pX - this._viewedRectangle.pX1 + this._documentAnchorPosition[0],
+			point.pY - this._viewedRectangle.pY1 + this._documentAnchorPosition[1],
+		]);
+	}
+
 	// Forget the area last sent, so the next send goes out even when the area
 	// is unchanged.
 	public resetClientVisibleArea(): void {
@@ -448,15 +463,26 @@ class ViewLayoutBase {
 	// Returned in core pixels [x, y]; zero on an axis where the content fills or
 	// exceeds the viewport (then normal scrolling applies).
 	protected getCenteringOffset(): number[] {
+		return this.centeringOffsetAt(app.twipsToPixels);
+	}
+
+	// The centring offset the view has at that scale (twips to core pixels). A zoom frame asks
+	// for a scale between two zoom levels.
+	protected centeringOffsetAt(scale: number): number[] {
+		return this.centreInFrame(this._viewSize, scale); // Slide/page size.
+	}
+
+	protected centreInFrame(content: cool.SimplePoint, scale: number): number[] {
 		const frame = this.frameSize; // Viewport, core pixels.
-		const content = this._viewSize; // Slide/page size; pX tracks app.twipsToPixels.
+		const width = Math.round(content.x * scale);
+		const height = Math.round(content.y * scale);
 
 		// Before the first status the content size is not known yet - no centering.
-		if (content.pX <= 0 || content.pY <= 0) return [0, 0];
+		if (width <= 0 || height <= 0) return [0, 0];
 
 		return [
-			Math.max(0, Math.round((frame.pX - content.pX) / 2)),
-			Math.max(0, Math.round((frame.pY - content.pY) / 2)),
+			Math.max(0, Math.round((frame.pX - width) / 2)),
+			Math.max(0, Math.round((frame.pY - height) / 2)),
 		];
 	}
 
@@ -466,36 +492,114 @@ class ViewLayoutBase {
 	// map is not involved. This is the single-scrollable-window model (Calc,
 	// single-page).
 
-	// Move the scroll position for a new zoom: centre the frame on the given
-	// document-space point at the given scale, then let the layout rebuild its
-	// viewed rectangle from the new position. point is in twips, scale is the
-	// twips-to-core-pixel factor for the new zoom.
+	// The point a running zoom keeps in place (twips), and where on the frame it stays: core
+	// pixels from the start of the frame in the direction the document runs, or null for the
+	// middle of the frame.
+	private zoomFrameAnchor: cool.SimplePoint | null = null;
+	private zoomFramePivot: number[] | null = null;
+
+	// Where a canvas point lies on the frame, in core pixels from the frame's start.
+	protected pivotOfCanvasPoint(point: cool.SimplePoint): number[] {
+		return [
+			point.pX - this._documentAnchorPosition[0],
+			point.pY - this._documentAnchorPosition[1],
+		];
+	}
+
+	// The scroll position, in core pixels at that scale, that puts the point (twips) at the
+	// pivot, or in the middle of the frame without one. The position stays inside the document,
+	// so near an edge the point gives way. A zoom frame and the zoom that ends it are both
+	// placed by this, so the last frame shows what the finished zoom shows.
+	private scrollPositionForZoom(
+		point: cool.SimplePoint,
+		scale: number,
+		pivot: number[] | null,
+	): number[] {
+		const frame = this.frameSize;
+		const extent =
+			this.usesSingleWindowView() ? this.getBaseViewSize() : this._viewSize;
+		const centering = this.centeringOffsetAt(scale);
+		const place = (
+			at: number,
+			onFrame: number,
+			centred: number,
+			size: number,
+			frameSize: number,
+		): number =>
+			Math.min(
+				Math.max(0, size * scale - frameSize),
+				Math.max(0, at * scale - onFrame + centred),
+			);
+
+		return [
+			place(
+				point.x,
+				pivot ? pivot[0] : frame.pX / 2,
+				centering[0],
+				extent.x,
+				frame.pX,
+			),
+			place(
+				point.y,
+				pivot ? pivot[1] : frame.pY / 2,
+				centering[1],
+				extent.y,
+				frame.pY,
+			),
+		];
+	}
+
+	// The core-pixel bounds that zoom frames scale from: the view as the tiles section places
+	// its tiles in it. A layout of stacked pages places them by the scroll position.
+	protected zoomFrameStartBounds(painter: any): cool.Bounds {
+		if (this.buildsViewedRectangleFromPages())
+			return this.getViewportCorePixelBounds();
+		return painter._paintContext().viewBounds;
+	}
+
+	// Where the view starts in a zoom frame, in core pixels of the scale the zoom started from.
+	// factor is the scale of the frame against that one.
+	protected zoomFrameViewStart(
+		anchor: cool.SimplePoint,
+		pivot: number[] | null,
+		baseScale: number,
+		factor: number,
+	): cool.Point {
+		// Stacked pages are shown scaled as one picture about the pivot.
+		if (this.buildsViewedRectangleFromPages()) {
+			const frame = this.frameSize;
+			const [x, y] = pivot ?? [frame.pX / 2, frame.pY / 2];
+			return new cool.Point(
+				this.scrollProperties.viewX + x - x / factor,
+				this.scrollProperties.viewY + y - y / factor,
+			);
+		}
+
+		const scale = baseScale * factor;
+		const scroll = this.scrollPositionForZoom(anchor, scale, pivot);
+		const centering = this.centeringOffsetAt(scale);
+		return new cool.Point(
+			(scroll[0] - centering[0]) / factor,
+			(scroll[1] - centering[1]) / factor,
+		);
+	}
+
+	// Move the scroll position for a new zoom: put the given document-space point
+	// at the pivot, or in the middle of the frame, at the given scale, then let the
+	// layout rebuild its viewed rectangle from the new position. point is in twips,
+	// scale is the twips-to-core-pixel factor for the new zoom.
 	public setViewRectangleFromPointAndScale(
 		point: cool.SimplePoint,
 		scale: number,
+		pivot: number[] | null = null,
 	): void {
 		// A rectangle built from the pages does not follow the scroll position.
 		if (this.buildsViewedRectangleFromPages()) return;
 
 		if (!scale) return;
-		const frame = this.frameSize;
-		const widthTwips = Math.round(frame.pX / scale);
-		const heightTwips = Math.round(frame.pY / scale);
-
-		// Centre on the point, but clamp the top-left to the scrollable range
-		// [0, viewSize - frame] just like scroll() does. Without this an anchor
-		// near the top/left edge produces a negative top-left, which shifts the
-		// content and leaves a blank gap on that side.
-		const maxX = Math.max(0, this._viewSize.x - widthTwips);
-		const maxY = Math.max(0, this._viewSize.y - heightTwips);
-		const x = Math.min(maxX, Math.max(0, Math.round(point.x - widthTwips / 2)));
-		const y = Math.min(
-			maxY,
-			Math.max(0, Math.round(point.y - heightTwips / 2)),
-		);
-
-		this.scrollProperties.viewX = Math.round(x * scale);
-		this.scrollProperties.viewY = Math.round(y * scale);
+		const position = this.scrollPositionForZoom(point, scale, pivot);
+		this.scrollProperties.viewX = Math.round(position[0]);
+		this.scrollProperties.viewY = Math.round(position[1]);
 		this.refreshVisibleAreaRectangle();
 	}
 
@@ -507,12 +611,16 @@ class ViewLayoutBase {
 		return new cool.SimplePoint(c[0], c[1]);
 	}
 
-	// Start a zoom-frame animation pivoted on anchorTwips. Snapshots the start
-	// state and switches the tiles section into zoom-frame drawing. The
-	// animation is then driven frame by frame by ZoomControl through the
-	// section container's animation loop - NOT the tile painter's own
+	// Start a run of zoom frames pivoted on anchorTwips, which stays under
+	// anchorOnCanvas, or goes to the middle of the frame without it. Snapshots the
+	// start state and switches the tiles section into zoom-frame drawing. The
+	// frames are then driven one by one by ZoomControl, from the fingers of a pinch
+	// or from the section container's animation loop - NOT the tile painter's own
 	// requestAnimationFrame. The scale for each frame comes from stepZoom.
-	public beginZoom(anchorTwips: cool.SimplePoint): void {
+	public beginZoom(
+		anchorTwips: cool.SimplePoint,
+		anchorOnCanvas?: cool.SimplePoint,
+	): void {
 		const docLayer: any = app.map._docLayer; // _painter is not on the typed interface.
 		const painter = docLayer._painter;
 
@@ -522,12 +630,15 @@ class ViewLayoutBase {
 		docLayer._pinchStartCenter = centerCorePx;
 		painter._newCenter = centerCorePx;
 		painter._offset = new cool.Point(0, 0);
+		this.zoomFrameAnchor = anchorTwips.clone();
+		this.zoomFramePivot =
+			anchorOnCanvas ? this.pivotOfCanvasPoint(anchorOnCanvas) : null;
 
 		// Snapshot the starting view bounds before _inZoomAnim is set, so
 		// _paintContext reads the live bounds here. Zoom frames drive the
 		// viewed rectangle to intermediate values; the final-center computation
 		// reads this stable snapshot instead.
-		painter._zoomStartViewBounds = painter._paintContext().viewBounds;
+		painter._zoomStartViewBounds = this.zoomFrameStartBounds(painter);
 		// The base twips->px each zoom frame scales from (see
 		// TilesSection.drawZoomFrame) so vector sections scale with the tiles.
 		painter._zoomBaseTwipsToPixels = app.twipsToPixels;
@@ -538,6 +649,8 @@ class ViewLayoutBase {
 		);
 		if (tiles && tiles.captureVectorZoomSnapshot)
 			tiles.captureVectorZoomSnapshot();
+		if (tiles && tiles.capturePagesZoomSnapshot)
+			tiles.capturePagesZoomSnapshot();
 
 		// Hide the cursor and selection handles for the duration of the animation.
 		if (docLayer._cursorMarker && app.file.textCursor.visible)
@@ -573,11 +686,36 @@ class ViewLayoutBase {
 		if (tiles && tiles.sectionProperties.zoomBaseTwipsToPixels)
 			tiles.sectionProperties.effectiveTwipsToPixels =
 				tiles.sectionProperties.zoomBaseTwipsToPixels * scale;
+
+		// Place the frame. Its consumers work out where it starts from the distance between two
+		// points (_getZoomDocPos), so the distance is set to the one that gives the wanted start.
+		// The pane that scrolls begins at the split, which a frame scales with the rest.
+		const docLayer: any = app.map._docLayer;
+		const painter = docLayer._painter;
+		const bounds = painter._zoomStartViewBounds;
+		if (!bounds || !this.zoomFrameAnchor || !scale) return;
+
+		const start = this.zoomFrameViewStart(
+			this.zoomFrameAnchor,
+			this.zoomFramePivot,
+			painter._zoomBaseTwipsToPixels,
+			scale,
+		);
+		const split = painter.getSplitPos();
+		docLayer._pinchStartCenter = bounds.min.clone();
+		painter._newCenter = new cool.Point(
+			bounds.min.x + (start.x + split.x - bounds.min.x) * scale - split.x,
+			bounds.min.y + (start.y + split.y - bounds.min.y) * scale - split.y,
+		);
 	}
 
-	// Finish the animation: leave zoom-frame mode, commit the final zoom
+	// Finish the run of zoom frames: leave zoom-frame mode, commit the final zoom
 	// map-free and restore the cursor.
-	public endZoom(targetZoom: number, anchorTwips: cool.SimplePoint): void {
+	public endZoom(
+		targetZoom: number,
+		anchorTwips: cool.SimplePoint,
+		anchorOnCanvas?: cool.SimplePoint,
+	): void {
 		const docLayer: any = app.map._docLayer;
 		const painter = docLayer._painter;
 
@@ -589,11 +727,25 @@ class ViewLayoutBase {
 		if (tiles) {
 			tiles.sectionProperties.effectiveTwipsToPixels = undefined;
 			if (tiles.dropVectorZoomSnapshot) tiles.dropVectorZoomSnapshot();
+			if (tiles.dropPagesZoomSnapshot) tiles.dropPagesZoomSnapshot();
 		}
 
 		app.sectionContainer.setInZoomAnimation(false);
 
-		this.applyZoom(targetZoom, anchorTwips);
+		this.zoomFrameAnchor = null;
+		this.zoomFramePivot = null;
+
+		// A canvas point is read in pixels at the current scale, and the last frame left its own.
+		if (painter._zoomBaseTwipsToPixels) {
+			app.twipsToPixels = painter._zoomBaseTwipsToPixels;
+			app.pixelsToTwips = 1 / app.twipsToPixels;
+		}
+
+		const zoomBefore = app.map.getZoom();
+		this.applyZoom(targetZoom, anchorTwips, anchorOnCanvas);
+		// A pinch can end at the zoom it began with. The frames moved the view all the same, and
+		// no zoom event follows that would build it again.
+		if (app.map.getZoom() === zoomBefore) this.updateViewData();
 
 		// Restore the cursor and selection handles hidden for the animation.
 		if (docLayer._cursorMarker && app.file.textCursor.visible)
@@ -615,8 +767,8 @@ class ViewLayoutBase {
 	// Used by both the animated end and the non-animated path. Map-free: the
 	// scale is applied via _updateTileTwips (not _resetView) and the doc type's
 	// 'zoomend' listeners do the rest of the post-zoom work.
-	// anchorOnCanvas is the canvas point the anchor stood under. This layout centers the anchor
-	// and does not read it. A layout that keeps the anchor under that point does.
+	// anchorOnCanvas is the canvas point the anchor stood under, and stays under as far as the
+	// edges of the document allow. Without it the anchor goes to the middle of the frame.
 	public applyZoom(
 		targetZoom: number,
 		anchorTwips?: cool.SimplePoint,
@@ -629,6 +781,9 @@ class ViewLayoutBase {
 		const docLayer: any = map._docLayer;
 		const zoom = map._limitZoom(targetZoom);
 		const zoomChanged = map._zoom !== zoom;
+		// Read before the scale changes, as the point is in pixels at the old one.
+		const pivot =
+			anchorOnCanvas ? this.pivotOfCanvasPoint(anchorOnCanvas) : null;
 
 		map._zoom = zoom;
 		map._clientZoom = zoom; // kept in sync as the initial-zoom fallback.
@@ -641,13 +796,22 @@ class ViewLayoutBase {
 			// Explicit pivot (pinch / wheel / ZoomControl programmatic): keep that
 			// document point fixed under the zoom. The anchor is captured before
 			// this call so _updateTileTwips' rebuild does not move it.
-			this.setViewRectangleFromPointAndScale(anchorTwips, app.twipsToPixels);
+			this.setViewRectangleFromPointAndScale(
+				anchorTwips,
+				app.twipsToPixels,
+				pivot,
+			);
 			// The rectangle above is a plain scroll position. The single-window
 			// layouts hold their horizontal placement - the centring of a document
 			// narrower than the frame, and Writer's shift for the comment margin - in
 			// the centring offset instead, so take the scroll from that rectangle and
 			// build the final one around it.
 			if (this.usesSingleWindowView()) this.rebuildSingleWindowView();
+			// A zoom about a point on screen chooses the view as a scroll does. When it takes the
+			// cursor out of view, the view no longer follows the cursor, or the work after the zoom
+			// would move the view back to it.
+			if (pivot && !this.buildsViewedRectangleFromPages())
+				app.updateFollowingUsers();
 		} else if (this.usesSingleWindowView()) {
 			// No pivot (load / fit-width / programmatic): keep the current scroll
 			// position by rebuilding from scrollProperties at the new scale, so a

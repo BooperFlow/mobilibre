@@ -222,18 +222,7 @@ class ViewLayoutVector extends ViewLayoutBase {
 		const width = anchor.size[0] / scale;
 		const height = anchor.size[1] / scale;
 		const wanted = this.middle ?? this.middleOfThePage();
-
-		const placed = (
-			at: number,
-			size: number,
-			from: number,
-			length: number,
-		): number => {
-			if (size >= length) return from - (size - length) / 2;
-			return Math.min(Math.max(at - size / 2, from), from + length - size);
-		};
-		const left = placed(wanted.x, width, lawn.minX, lawn.width);
-		const top = placed(wanted.y, height, lawn.minY, lawn.height);
+		const [left, top] = this.placedInTheLawn(wanted, lawn, width, height);
 
 		if (this.middle)
 			this.middle = new cool.SimplePoint(left + width / 2, top + height / 2);
@@ -264,6 +253,51 @@ class ViewLayoutVector extends ViewLayoutBase {
 			anchor.size[0],
 			anchor.size[1],
 		]);
+	}
+
+	/// Where a view of that size begins, in twips, for the point wanted at its middle.
+	private placedInTheLawn(
+		wanted: cool.SimplePoint,
+		lawn: cool.Range2D,
+		width: number,
+		height: number,
+	): number[] {
+		const placed = (
+			at: number,
+			size: number,
+			from: number,
+			length: number,
+		): number => {
+			if (size >= length) return from - (size - length) / 2;
+			return Math.min(Math.max(at - size / 2, from), from + length - size);
+		};
+		return [
+			placed(wanted.x, width, lawn.minX, lawn.width),
+			placed(wanted.y, height, lawn.minY, lawn.height),
+		];
+	}
+
+	/// A zoom frame stands in the lawn the way the finished zoom does.
+	protected override zoomFrameViewStart(
+		anchor: cool.SimplePoint,
+		pivot: number[] | null,
+		baseScale: number,
+		factor: number,
+	): cool.Point {
+		const scale = baseScale * factor;
+		const frame = this.frameSize;
+		const wanted = anchor.clone();
+		if (pivot) {
+			wanted.x += (frame.pX / 2 - pivot[0]) / scale;
+			wanted.y += (frame.pY / 2 - pivot[1]) / scale;
+		}
+		const [left, top] = this.placedInTheLawn(
+			wanted,
+			this.lawn(),
+			frame.pX / scale,
+			frame.pY / scale,
+		);
+		return new cool.Point(left * baseScale, top * baseScale);
 	}
 
 	/// The part of the document in view, in core pixels of the document.
