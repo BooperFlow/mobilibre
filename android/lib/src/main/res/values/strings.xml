@@ -38,4 +38,6 @@
     <string name="switch_to_desktop_layout_display">External display connected. Use the LibreOffice desktop layout?</string>
     <string name="switch_to_touch_layout">Go back to the touch layout?</string>
     <string name="switch_layout">Switch</string>
+    <string name="gemutil_failed">Could not open GemUtil</string>
+    <string name="gemutil_copied">The document was reopened. The text from GemUtil is on the clipboard.</string>
 </resources>

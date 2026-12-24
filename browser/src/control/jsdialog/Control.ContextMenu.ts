@@ -173,6 +173,7 @@ class ContextMenuControl extends JSControl {
 		this._amendContextMenuData(obj);
 		this._takeTheStatesGivenHere(obj.menu);
 		this._appendContributedContextMenuItems(obj.menu);
+		this._appendGemUtilItems(obj.menu);
 
 		const contextMenu = this._createContextMenuStructure(obj);
 
@@ -206,6 +207,11 @@ class ContextMenuControl extends JSControl {
 			if (editPointsEntry && typeof editPointsEntry !== 'string')
 				editPointsEntry.callback = () =>
 					app.dispatcher.dispatch(SelectionSection.pathPointsCommand);
+			for (const { id } of GemUtil.commands()) {
+				const gemUtilEntry = contextMenu[id];
+				if (gemUtilEntry && typeof gemUtilEntry !== 'string')
+					gemUtilEntry.callback = () => app.dispatcher.dispatch(id);
+			}
 			const menuData =
 				window.L.Control.JSDialogBuilder.getMenuStructureForMobileWizard(
 					contextMenu,
@@ -280,6 +286,11 @@ class ContextMenuControl extends JSControl {
 			if (key === 'saveimagetowopi') {
 				const ext = GraphicSelection.graphicExtension() ?? 'png';
 				map.openSaveAs(ext, true);
+				return false;
+			}
+
+			if (key.startsWith('gemutil-')) {
+				app.dispatcher.dispatch(key);
 				return false;
 			}
 
@@ -681,6 +692,22 @@ class ContextMenuControl extends JSControl {
 						icon: command.icon ? baseUrl + command.icon : undefined,
 					});
 				});
+			});
+	}
+
+	// The commands for the selected text that open the GemUtil app, in a group at the end.
+	private _appendGemUtilItems(menu: MenuEntry[]): void {
+		if (this._editEngine || !GemUtil.hasSelection() || !GemUtil.isAvailable())
+			return;
+		menu.push({ type: 'separator', command: '', enabled: 'true' });
+		for (const { id, name, icon } of GemUtil.commands())
+			menu.push({
+				text: name,
+				translated: true,
+				type: 'command',
+				command: id,
+				enabled: 'true',
+				icon,
 			});
 	}
 

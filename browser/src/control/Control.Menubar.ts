@@ -89,6 +89,10 @@ function menuDefinitionEntries(entries: MenuDefinition[], idPrefix: string): Men
 	});
 }
 
+function gemUtilMenu(): MenuItem[] {
+	return GemUtil.commands().map(({ id, name }) => ({ name, id, type: 'action' }));
+}
+
 interface MenuStructure {
 	id?: string;
 	type: string;
@@ -480,6 +484,7 @@ class Menubar extends window.L.Control {
 				{name: _UNO('.uno:RunMacro'), id: 'runmacro', uno: '.uno:RunMacro'}
 			]},
 			{name: _('Extensions'), id: 'extensions-menu', type: 'menu', menu: []},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:HelpMenu', 'text'), id: 'help', type: 'menu', accessibility: {combination: 'MY'}, menu: [
 				{name: _('User Manual'), id: 'online-help', type: 'action', iosapp: false},
 				{name: _('Show Tour'), id: 'onboardingtour', type: 'action'},
@@ -701,6 +706,7 @@ class Menubar extends window.L.Control {
 
 			]},
 			{name: _('Extensions'), id: 'extensions-menu', type: 'menu', menu: []},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:HelpMenu', 'presentation'), id: 'help', type: 'menu', accessibility: {combination: 'MY'}, menu: [
 				{name: _('User Manual'), id: 'online-help', type: 'action', iosapp: false},
 				{name: _('Show Tour'), id: 'onboardingtour', type: 'action'},
@@ -875,6 +881,7 @@ class Menubar extends window.L.Control {
 				{name: _UNO('.uno:SwitchControlDesignMode'), id: 'switchcontroldesignmode', uno: '.uno:SwitchControlDesignMode'}
 			]},
 			{name: _('Extensions'), id: 'extensions-menu', type: 'menu', menu: []},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:HelpMenu', 'presentation'), id: 'help', type: 'menu', accessibility: {combination: 'MY'}, menu: [
 				{name: _('User Manual'), id: 'online-help', type: 'action', iosapp: false},
 				{name: _('Show Tour'), id: 'onboardingtour', type: 'action'},
@@ -1202,6 +1209,7 @@ class Menubar extends window.L.Control {
 				{name: _UNO('.uno:RunMacro'), id: 'runmacro', uno: '.uno:RunMacro'}
 			]},
 			{name: _('Extensions'), id: 'extensions-menu', type: 'menu', menu: []},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:HelpMenu', 'spreadsheet'), id: 'help', type: 'menu', accessibility: {combination: 'MY'}, menu: [
 				{name: _('User Manual'), id: 'online-help', type: 'action', iosapp: false},
 				{name: _('Show Tour'), id: 'onboardingtour', type: 'action'},
@@ -1270,6 +1278,7 @@ class Menubar extends window.L.Control {
 				{
 					uno: '.uno:Translate', hideWhenDisabled: true
 				} : {},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:RunMacro'), id: 'runmacro', uno: '.uno:RunMacro'},
 			{name: _('Latest Updates'), id: 'latestupdates', type: 'action', iosapp: false},
 			{name: _('Send Feedback'), id: 'feedback', type: 'action', mobileapp: false},
@@ -1327,6 +1336,7 @@ class Menubar extends window.L.Control {
 				{name: _UNO('.uno:RenameSlide', 'presentation'), uno: '.uno:RenamePage'},
 				{name: _UNO('.uno:DeleteSlide', 'presentation'), unoid: '.uno:DeleteSlide', id: 'deletepage', type: 'action'}]
 			},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:RunMacro'), id: 'runmacro', uno: '.uno:RunMacro'},
 			{name: _('Fullscreen Presentation'), id: 'fullscreen-presentation', type: 'action'},
 			{name: _('Latest Updates'), id: 'latestupdates', type: 'action', iosapp: false},
@@ -1379,6 +1389,7 @@ class Menubar extends window.L.Control {
 				{name: _UNO('.uno:RenamePage', 'presentation'), uno: '.uno:RenamePage'},
 				{name: _UNO('.uno:DeletePage', 'presentation'), unoid: '.uno:DeletePage', id: 'deletepage', type: 'action'}]
 			},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:RunMacro'), id: 'runmacro', uno: '.uno:RunMacro'},
 			{name: _('Latest Updates'), id: 'latestupdates', type: 'action', iosapp: false},
 			{name: _('Send Feedback'), id: 'feedback', type: 'action', mobileapp: false},
@@ -1457,6 +1468,7 @@ class Menubar extends window.L.Control {
 				{name: _('Margin'), id: 'pagemargins', type: 'menu',
 					menu: menuDefinitionEntries(JSDialog.calcPageMarginMenuEntries(), 'pagemargins-')},
 			]},
+			{name: 'GemUtil', id: 'gemutil', type: 'menu', menu: gemUtilMenu()},
 			{name: _UNO('.uno:RunMacro'), id: 'runmacro', uno: '.uno:RunMacro'},
 			{name: _('Latest Updates'), id: 'latestupdates', type: 'action', iosapp: false},
 			{name: _('Send Feedback'), id: 'feedback', type: 'action', mobileapp: false},
@@ -1580,7 +1592,7 @@ class Menubar extends window.L.Control {
 		commandStates: {},
 
 		// Only these menu options will be visible in readonly mode
-		allowedReadonlyMenus: window.mode.isCODesktop() ? ['file', 'editmenu', 'view', 'insert', 'slide', 'help'] : ['file', 'editmenu', 'downloadas', 'view', 'insert', 'slide', 'help', 'print'],
+		allowedReadonlyMenus: window.mode.isCODesktop() ? ['file', 'editmenu', 'view', 'insert', 'slide', 'help'] : ['file', 'editmenu', 'downloadas', 'view', 'insert', 'slide', 'gemutil', 'help', 'print'],
 		allowedRedlineManagementMenus: window.mode.isCODesktop() ? [] : ['editmenu', 'changesmenu', 'viewchangesmenu', ],
 
 		math: ['.uno:ChangeFont', '.uno:ChangeFontSize', '.uno:ChangeDistance', '.uno:ChangeAlignment'],
@@ -1612,7 +1624,8 @@ class Menubar extends window.L.Control {
 			'insert-signatureline', // insert menu
 			'about', 'keyboard-shortcuts', 'latestupdates', 'feedback', 'serveraudit', 'online-help', 'report-an-issue', // help menu
 			'insertcomment',
-			'find' // edit menu
+			'find', // edit menu
+			'gemutil-summary', 'gemutil-notes', // the document stays as it is
 		],
 
 		// Only these UNO commands will be enabled in redline management mode
@@ -2757,6 +2770,7 @@ class Menubar extends window.L.Control {
 			|| id === 'cleanupdeck'
 			|| id.startsWith('extension-toggle-')
 			|| id.startsWith('ext:')
+			|| id.startsWith('gemutil-')
 			|| id === 'importslides'
 			|| id === 'updateslidelinks'
 			|| id === 'createmasterdocument'
@@ -3044,6 +3058,9 @@ class Menubar extends window.L.Control {
 			return false;
 		}
 		if (menuItem.features !== undefined && !window.detect(menuItem.features)) {
+			return false;
+		}
+		if (menuItem.id === 'gemutil' && !GemUtil.isAvailable()) {
 			return false;
 		}
 		if (menuItem.id === 'about' && (window.L.DomUtil.get('about-dialog') === null)) {

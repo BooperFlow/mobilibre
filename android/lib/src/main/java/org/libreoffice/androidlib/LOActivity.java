@@ -11,6 +11,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -161,6 +163,10 @@ public class LOActivity extends AppCompatActivity {
     private boolean isDocEditable = false;
     private boolean isDocDebuggable = BuildConfig.DEBUG;
     private volatile boolean documentLoaded = false;
+
+    /** GemUtil was opened by this activity, and not by one that Android has destroyed since. */
+    private boolean mGemUtilOpen = false;
+    private String mGemUtilResult = null;
     /** What to do once the engine has dropped the document that is closing. */
     private final AtomicReference<Runnable> mWhenDocumentClosed = new AtomicReference<>();
     /** Ends the wait for the engine's CLOSED report when that report does not come in time. */
@@ -234,6 +240,7 @@ public class LOActivity extends AppCompatActivity {
     public static final int REQUEST_ALL_FILES_ACCESS = 601;
     public static final int REQUEST_LINKED_FOLDER = 602;
     public static final int REQUEST_PICK_FILE = 603;
+    public static final int REQUEST_GEMUTIL = 604;
 
     /// The files the document links to that wait for the user to allow the folder holding them.
     private JSONArray mPendingLinkedFiles = null;
@@ -1302,6 +1309,11 @@ public class LOActivity extends AppCompatActivity {
             return;
         }
 
+        if (requestCode == REQUEST_GEMUTIL) {
+            gemUtilClosed(GemUtil.result(resultCode, intent));
+            return;
+        }
+
         if (resultCode != RESULT_OK) {
             if (requestCode == REQUEST_SELECT_IMAGE_FILE) {
                 valueCallback.onReceiveValue(null);
@@ -1892,6 +1904,61 @@ public class LOActivity extends AppCompatActivity {
         final PresentationWindows windows = mPresentationWindows;
         if (windows != null)
             windows.expectWindow(role);
+    }
+
+    /** Tell the JavaScript side whether GemUtil can take the text of the document. */
+    @JavascriptInterface
+    public boolean hasGemUtil() {
+        return GemUtil.isInstalled(this);
+    }
+
+    /**
+     * Open GemUtil with a text of the document. This is not a postMobileMessage(), because those
+     * are written to the log.
+     */
+    @JavascriptInterface
+    public void openGemUtil(String text, boolean notes, boolean canReplace) {
+        runOnUiThread(() -> {
+            if (!documentLoaded || mGemUtilOpen)
+                return;
+            try {
+                startActivityForResult(GemUtil.intent(text, notes, canReplace), REQUEST_GEMUTIL);
+                mGemUtilOpen = true;
+            } catch (RuntimeException e) {
+                // Uninstalled in the meantime, or the text is too much for one intent.
+                Log.e(TAG, "Cannot open GemUtil", e);
+                Toast.makeText(this, R.string.gemutil_failed, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    /** The text that GemUtil gave back, once. */
+    @JavascriptInterface
+    public synchronized String takeGemUtilResult() {
+        final String result = mGemUtilResult;
+        mGemUtilResult = null;
+        return result == null ? "" : result;
+    }
+
+    private void gemUtilClosed(String result) {
+        final boolean sameDocument = mGemUtilOpen && documentLoaded;
+        mGemUtilOpen = false;
+        if (result == null)
+            return;
+
+        if (sameDocument) {
+            synchronized (this) {
+                mGemUtilResult = result;
+            }
+            callFakeWebsocketOnMessage("mobile: gemutilresult");
+            return;
+        }
+
+        // Android destroyed this activity while GemUtil was open. The document loads again, with
+        // no selection to replace.
+        getSystemService(ClipboardManager.class)
+                .setPrimaryClip(ClipData.newPlainText("GemUtil", result));
+        Toast.makeText(this, R.string.gemutil_copied, Toast.LENGTH_LONG).show();
     }
 
     /**

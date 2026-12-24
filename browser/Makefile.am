@@ -927,6 +927,7 @@ COOL_JS_LST =\
 	src/control/Control.TableStylesDialog.ts \
 	src/control/Control.AIChatSidebar.ts \
 	src/control/Control.AIFirstUseNotice.ts \
+	src/control/Control.GemUtil.ts \
 	src/slideimport/SlideImportSession.ts \
 	src/slideimport/VectorThumbnail.tsx \
 	src/slideimport/LinkStatus.ts \
@@ -2085,6 +2086,7 @@ pot:
 		src/control/Control.AddressInputField.ts \
 		src/control/Control.AIChatSidebar.ts \
 		src/control/Control.AIFirstUseNotice.ts \
+		src/control/Control.GemUtil.ts \
 		src/control/Control.CleanupSidebar.ts \
 		src/control/Control.AlertDialog.js \
 		src/control/Control.BackstageView.ts \

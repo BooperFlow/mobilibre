@@ -826,6 +826,12 @@ class Dispatcher {
 		};
 	}
 
+	private addGemUtilCommands() {
+		for (const { id } of GemUtil.commands())
+			this.actionsMap[id] = () => GemUtil.open(id);
+		app.map.on('gemutilresult', GemUtil.insertResult);
+	}
+
 	private addExportCommands() {
 		this.actionsMap['createmasterdocument'] = function () {
 			app.map.sendUnoCommand('.uno:NewGlobalDoc');
@@ -1698,6 +1704,7 @@ class Dispatcher {
 		this.addGeneralCommands();
 		this.addExportCommands();
 		this.addAICommands();
+		if (window.ThisIsTheAndroidApp) this.addGemUtilCommands();
 
 		if (docType === 'text') {
 			this.addWriterCommands();

@@ -509,6 +509,7 @@
 /// <reference path="../src/control/Control.FormulaBarJSDialog.js" />
 /// <reference path="../src/control/Control.TopToolbar.js" />
 /// <reference path="../src/control/Control.AlertDialog.js" />
+/// <reference path="../src/control/Control.GemUtil.ts" />
 /// <reference path="../src/control/Permission.js" />
 /// <reference path="../src/control/Toolbar.js" />
 /// <reference path="../src/control/Ruler.ts" />

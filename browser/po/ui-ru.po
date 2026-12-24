@@ -9344,6 +9344,26 @@ msgstr "Вписать слайд в окно"
 msgid "Paste Special"
 msgstr "Вставить как"
 
+#: src/control/Control.GemUtil.ts
+msgid "Summary in GemUtil"
+msgstr "Сводка в GemUtil"
+
+#: src/control/Control.GemUtil.ts
+msgid "Notes in GemUtil"
+msgstr "Конспект в GemUtil"
+
+#: src/control/Control.GemUtil.ts
+msgid "Could not read the text"
+msgstr "Не удалось прочитать текст"
+
+#: src/control/Control.GemUtil.ts
+msgid "Select the text first"
+msgstr "Сначала выделите текст"
+
+#: src/control/Control.GemUtil.ts
+msgid "The text is too long for GemUtil, select a part of it"
+msgstr "Текст слишком длинный для GemUtil, выделите часть"
+
 #: src/control/jsdialog/Control.ContextMenu.ts:734
 msgid "Copy Cells"
 msgstr "Копировать ячейки"

@@ -20,6 +20,9 @@ interface COOLMessageHandler {
 	hasHardwareKeyboard: () => boolean;
 	getPresentationDisplaySize: () => string;
 	expectPresentationWindow: (role: 'show' | 'console') => void;
+	hasGemUtil: () => boolean;
+	openGemUtil: (text: string, notes: boolean, canReplace: boolean) => void;
+	takeGemUtilResult: () => string;
 }
 
 interface Window {

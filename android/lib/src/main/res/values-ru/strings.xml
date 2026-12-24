@@ -36,4 +36,6 @@
     <string name="switch_to_desktop_layout_display">Внешний экран подключён. Включить вид настольного LibreOffice?</string>
     <string name="switch_to_touch_layout">Вернуться к сенсорному виду?</string>
     <string name="switch_layout">Переключить</string>
+    <string name="gemutil_failed">Не удалось открыть GemUtil</string>
+    <string name="gemutil_copied">Документ открылся заново. Текст из GemUtil в буфере обмена.</string>
 </resources>
