@@ -27,7 +27,7 @@
 #modal-dialog-onboarding-tour,
 #modal-dialog-onboarding-tour-next {
 	--onboarding-card-gap: 20px;
-	--onboarding-card-width: 320px;
+	--onboarding-card-width: 360px;
 	box-sizing: border-box;
 	width: calc(var(--onboarding-card-width) + 2 * var(--onboarding-card-gap));
 	max-width: calc(100vw - 32px);
@@ -160,13 +160,15 @@ html:not([data-theme='dark']) #modal-dialog-onboarding-tour-next .ui-dialog-titl
 }
 
 /* One row: the dots at the start, the buttons at the end. The buttons keep
-   their width, and when a long tour leaves too little room the dots wrap onto
-   a second line in their own column. */
+   their width, and when their labels are long, as in Russian, the dots get a
+   line of their own above them. */
 #modal-dialog-onboarding-tour #onboarding-footer,
 #modal-dialog-onboarding-tour-next #onboarding-footer {
-	grid-template-columns: minmax(0, 1fr) auto;
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	column-gap: var(--spacing-m);
+	justify-content: space-between;
+	gap: var(--spacing-m);
 }
 
 #modal-dialog-onboarding-tour #onboarding-progress,
@@ -179,6 +181,7 @@ html:not([data-theme='dark']) #modal-dialog-onboarding-tour-next .ui-dialog-titl
 #modal-dialog-onboarding-tour #onboarding-buttons,
 #modal-dialog-onboarding-tour-next #onboarding-buttons {
 	margin: 0;
+	margin-inline-start: auto;
 }
 
 #modal-dialog-onboarding-tour #onboarding-buttons .ui-button-box-right,
