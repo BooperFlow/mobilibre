@@ -12,6 +12,16 @@
             android:authorities="${applicationId}.clipboard"
             android:exported="false"
             android:grantUriPermissions="true" />
+        <!-- The slides and the presenter console, while the document is on an external display -->
+        <activity
+            android:name="org.libreoffice.androidlib.SlideShowWindowActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|touchscreen|navigation|keyboard|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.slideshow"
+            android:resizeableActivity="true"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:turnScreenOn="true" />
         <service
             android:name="org.libreoffice.androidlib.DocumentCloseService"
             android:exported="false" />

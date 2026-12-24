@@ -64,6 +64,7 @@ import org.libreoffice.androidapp.AboutDialogFragment;
 import org.libreoffice.androidapp.R;
 import org.libreoffice.androidapp.SettingsActivity;
 import org.libreoffice.androidapp.SettingsListenerModel;
+import org.libreoffice.androidlib.ExternalDesktop;
 import org.libreoffice.androidlib.LOActivity;
 
 import java.io.File;
@@ -91,6 +92,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -152,6 +154,9 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
     /** Recent files list vs. grid switch. */
     private ImageView mRecentFilesListOrGrid;
 
+    /** Moves the list of files to the desktop of an external display when one is connected. */
+    private ExternalDesktop externalDesktop = null;
+
     private static final int OPEN_FILE_REQUEST_CODE = 43;
     private static final int CREATE_DOCUMENT_REQUEST_CODE = 44;
     private static final int CREATE_SPREADSHEET_REQUEST_CODE = 45;
@@ -173,6 +178,11 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
 
         // init UI and populate with contents from the provider
         createUI();
+
+        if (!LOActivity.isChromeOS(this)) {
+            externalDesktop = new ExternalDesktop(this, this::moveToDesktop);
+            externalDesktop.start();
+        }
 
         fabOpenAnimation = AnimationUtils.loadAnimation(this, R.anim.fab_open);
         fabCloseAnimation = AnimationUtils.loadAnimation(this, R.anim.fab_close);
@@ -610,7 +620,8 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
         addDocumentToRecents(uri);
 
         // The document opens in a task of its own, so no result comes back from it.
-        startActivity(getIntentToEdit(uri));
+        startActivity(getIntentToEdit(uri),
+                ExternalDesktop.launchOptions(this, ExternalDesktop.getDisplayId(this)));
     }
 
     /** Opens an Input dialog to get the name of new file. */
@@ -1040,8 +1051,26 @@ public class LibreOfficeUIActivity extends AppCompatActivity implements Settings
 
     @Override
     protected void onDestroy() {
+        if (externalDesktop != null)
+            externalDesktop.stop();
         super.onDestroy();
         Log.d(LOGTAG, "onDestroy");
+    }
+
+    /** Returns false when this activity is not in front. */
+    private boolean moveToDesktop(int displayId) {
+        if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED))
+            return false;
+        // The intent of the launcher icon brings this task as it is.
+        final Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (intent == null)
+            return true;
+        try {
+            startActivity(intent, ExternalDesktop.launchOptions(this, displayId));
+        } catch (SecurityException e) {
+            Log.w(LOGTAG, "Cannot move to display " + displayId, e);
+        }
+        return true;
     }
 
     private int dpToPx(int dp) {

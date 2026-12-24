@@ -23,6 +23,7 @@ import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Insets;
+import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -40,6 +41,7 @@ import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -97,6 +99,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.lifecycle.Lifecycle;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -186,6 +189,11 @@ public class LOActivity extends AppCompatActivity {
 
     /// Places the windows of a slide show that plays on an external display.
     private volatile PresentationWindows mPresentationWindows = null;
+
+    /// Moves the document to the desktop of an external display when one is connected.
+    private ExternalDesktop mExternalDesktop = null;
+    /// The display to move to once the slide show is over.
+    private int mMoveAfterSlideShow = Display.INVALID_DISPLAY;
 
     /// True while a physical keyboard is attached and can be typed on. Written on the main thread
     /// and read on the thread that serves the JavaScript bridge, so it is volatile.
@@ -437,6 +445,11 @@ public class LOActivity extends AppCompatActivity {
         if (!checkWebViewVersion())
             return;
 
+        if (!isChromeOS()) {
+            mExternalDesktop = new ExternalDesktop(this, this::moveToDesktop);
+            mExternalDesktop.start();
+        }
+
         init();
     }
 
@@ -489,6 +502,9 @@ public class LOActivity extends AppCompatActivity {
     public void onConfigurationChanged(@NonNull Configuration newConfiguration) {
         super.onConfigurationChanged(newConfiguration);
         updateHardwareKeyboardState();
+        // The system may have moved the document to another display.
+        if (mPresentationWindows != null)
+            mPresentationWindows.updateDisplay();
         offerLayoutSwitch();
         updateDarkMode();
     }
@@ -1212,6 +1228,8 @@ public class LOActivity extends AppCompatActivity {
     protected void onDestroy() {
         getMainHandler().removeCallbacks(mOfferLayoutSwitch);
         stopWatchingForHardwareKeyboard();
+        if (mExternalDesktop != null)
+            mExternalDesktop.stop();
 
         if (sForegroundActivity.get() == this)
             sForegroundActivity = new WeakReference<>(null);
@@ -1645,8 +1663,8 @@ public class LOActivity extends AppCompatActivity {
 
     /**
      * The layout the settings ask for right now. Unless one is chosen there, a keyboard or an
-     * external display on a device held sideways gives the desktop layout, and otherwise the size
-     * of the screen decides.
+     * external display on a device held sideways gives the desktop layout, as does a document that
+     * is on the external display itself. Otherwise the size of the screen decides.
      */
     private Layout wantedLayout() {
         if (isChromeOS())
@@ -1656,6 +1674,8 @@ public class LOActivity extends AppCompatActivity {
             case "full": return Layout.FULL;
             case "desktop": return Layout.DESKTOP;
         }
+        if (ExternalDesktop.getDisplayId(this) != Display.DEFAULT_DISPLAY)
+            return Layout.DESKTOP;
         final boolean landscape = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_LANDSCAPE;
         if ((mHardwareKeyboardAttached || hasExternalDisplay()) && landscape)
@@ -1700,18 +1720,50 @@ public class LOActivity extends AppCompatActivity {
             offer = R.string.switch_to_desktop_layout;
         mLayoutSnackbar = Snackbar.make(findViewById(android.R.id.content), offer, LAYOUT_SNACKBAR_MS);
         mLayoutSnackbar.setTextMaxLines(4);
-        mLayoutSnackbar.setAction(R.string.switch_layout, v -> reopenDocument());
+        mLayoutSnackbar.setAction(R.string.switch_layout,
+                v -> reopenDocument(ExternalDesktop.getDisplayId(this)));
         mLayoutSnackbar.show();
     };
 
-    /** Close the document, which saves it, and open it again in the layout wanted now. */
-    private void reopenDocument() {
+    /**
+     * Close the document, which saves it, and open it again on this display, in the layout wanted
+     * there.
+     */
+    private void reopenDocument(int displayId) {
         final Intent reopenIntent = new Intent(getIntent());
         reopenIntent.setClass(this, LOActivity.class);
         closeDocumentThen(() -> {
             finish();
-            startActivity(reopenIntent);
+            try {
+                startActivity(reopenIntent, ExternalDesktop.launchOptions(this, displayId));
+            } catch (SecurityException e) {
+                // The display is gone or does not take the app.
+                Log.w(TAG, "Cannot open the document on display " + displayId, e);
+                startActivity(reopenIntent);
+            }
         });
+    }
+
+    /**
+     * An external display with a desktop was connected: the document in front moves there. Returns
+     * false when it cannot move yet.
+     */
+    private boolean moveToDesktop(int displayId) {
+        if (!documentLoaded || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED))
+            return false;
+        if (mSlideShowActive)
+            mMoveAfterSlideShow = displayId;
+        else
+            reopenDocument(displayId);
+        return true;
+    }
+
+    private void moveAfterSlideShow() {
+        final int displayId = mMoveAfterSlideShow;
+        mMoveAfterSlideShow = Display.INVALID_DISPLAY;
+        final DisplayManager displayManager = (DisplayManager) getSystemService(DISPLAY_SERVICE);
+        if (displayId != Display.INVALID_DISPLAY && displayManager.getDisplay(displayId) != null)
+            moveToDesktop(displayId);
     }
 
     /**
@@ -2226,6 +2278,7 @@ public class LOActivity extends AppCompatActivity {
                                 mPresentationWindows.onSlideShowEnded();
                             if (mLayoutOfferPending)
                                 offerLayoutSwitch();
+                            moveAfterSlideShow();
                         });
                         break;
                 }
